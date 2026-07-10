@@ -406,6 +406,7 @@ class SupplyDemandSummary(_BaseRow):
 
 class ProfilKoperasiPublic(ProfilKoperasi):
     supply_demand: SupplyDemandSummary | None = None
+    gerai: list[GeraiKoperasi] = []
 
 
 class SupplyDemandKoperasi(SupplyDemandSummary):
@@ -452,6 +453,24 @@ class TanyaKoperasiResponse(_BaseRow):
     confidence: float | None = None
     sumber_data: list[str] = []
     model: str | None = None
+
+
+class ProdukDropdownItem(_BaseRow):
+    nama_produk: str
+    unit: str | None = None
+    jumlah_koperasi: int = 0
+
+
+class TanyaLogEntry(_BaseRow):
+    id: int
+    koperasi_ref: str
+    nama_koperasi: str | None = None
+    pertanyaan: str
+    jawaban: str
+    confidence: float | None = None
+    sumber_data: list[str] = []
+    model: str | None = None
+    dibuat_pada: datetime | None = None
 
 
 class PenjualanHarian(_BaseRow):

@@ -1,3 +1,4 @@
+import logging
 from datetime import date
 from typing import Annotated, TypeVar
 
@@ -37,15 +38,19 @@ from app.schemas.koperasi import (
     SimpananAnggota,
     TanyaKoperasiRequest,
     TanyaKoperasiResponse,
+    TanyaLogEntry,
     TransaksiDetail,
     TransaksiPenjualan,
 )
+from app.db.repositories.tanya_log import TanyaLogRepository
+from app.db.supabase import get_supabase_db, get_supabase_sessionmaker, supabase_configured
 from app.services.gemini_client import GeminiClient
 
 router = APIRouter(prefix="/koperasi", tags=["koperasi"], dependencies=[Depends(get_current_user)])
 # Router tanpa auth — prefix sama, khusus endpoint yang memang publik (tanya AI).
 public_router = APIRouter(prefix="/koperasi", tags=["koperasi"])
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
@@ -538,7 +543,7 @@ async def tanya_koperasi(
         raise HTTPException(status_code=502, detail="Layanan AI tidak tersedia, coba lagi") from exc
 
     sumber_data = raw.get("sumber_data")
-    return TanyaKoperasiResponse(
+    response = TanyaKoperasiResponse(
         koperasi_ref=koperasi_ref,
         nama_koperasi=context["profil"].get("nama_koperasi"),
         pertanyaan=payload.pertanyaan,
@@ -547,6 +552,44 @@ async def tanya_koperasi(
         sumber_data=[str(item) for item in sumber_data] if isinstance(sumber_data, list) else [],
         model=tanya_model,
     )
+    await _log_tanya_to_supabase(response)
+    return response
+
+
+async def _log_tanya_to_supabase(response: TanyaKoperasiResponse) -> None:
+    """Catat riwayat tanya AI ke Supabase — best effort, jangan gagalkan request."""
+    if not supabase_configured():
+        return
+    try:
+        maker = get_supabase_sessionmaker()
+        async with maker() as session:
+            await TanyaLogRepository(session).insert_log(
+                koperasi_ref=response.koperasi_ref,
+                nama_koperasi=response.nama_koperasi,
+                pertanyaan=response.pertanyaan,
+                jawaban=response.jawaban,
+                confidence=response.confidence,
+                sumber_data=response.sumber_data,
+                model=response.model,
+            )
+    except Exception:  # noqa: BLE001
+        logger.warning("Gagal mencatat tanya_log ke Supabase", exc_info=True)
+
+
+@public_router.get("/{koperasi_ref}/tanya/riwayat", response_model=PaginatedResponse[TanyaLogEntry])
+async def list_tanya_riwayat(
+    koperasi_ref: str,
+    supabase_db: AsyncSession = Depends(get_supabase_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[TanyaLogEntry]:
+    try:
+        rows, total = await TanyaLogRepository(supabase_db).list_by_koperasi(
+            koperasi_ref, limit=limit, offset=offset
+        )
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database Supabase tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, TanyaLogEntry)
 
 
 @router.get("/{koperasi_ref}/transaksi/{transaksi_sample_id}", response_model=TransaksiDetail)

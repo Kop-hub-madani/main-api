@@ -391,6 +391,93 @@
               "body": "{\n  \"detail\": \"Koperasi tidak ditemukan\"\n}"
             }
           ]
+        },
+        {
+          "name": "List Produk Dropdown (unik)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/public/produk?q=minyak&limit=50&offset=0"
+          },
+          "response": [
+            {
+              "name": "200 OK — cari 'minyak' (autocomplete)",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/public/produk?q=minyak&limit=5",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "produk"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "minyak"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "5"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"nama_produk\": \"MINYAKITA  BOTOL 1 LITER\",\n      \"unit\": \"Liter\",\n      \"jumlah_koperasi\": 42\n    },\n    {\n      \"nama_produk\": \"SUNCO MINYAK GORENG POUCH 1L\",\n      \"unit\": \"Liter\",\n      \"jumlah_koperasi\": 17\n    }\n  ],\n  \"total\": 366,\n  \"limit\": 5,\n  \"offset\": 0\n}"
+            },
+            {
+              "name": "200 OK — produk unik satu koperasi",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/public/produk?koperasi_ref=KOP-0008016CB39E&limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "produk"
+                  ],
+                  "query": [
+                    {
+                      "key": "koperasi_ref",
+                      "value": "KOP-0008016CB39E"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"nama_produk\": \"BERAS SPHP 5 KG\",\n      \"unit\": \"Kg\",\n      \"jumlah_koperasi\": 1\n    },\n    {\n      \"nama_produk\": \"GAS LPG 3 KG\",\n      \"unit\": \"Pcs\",\n      \"jumlah_koperasi\": 1\n    },\n    {\n      \"nama_produk\": \"TELUR AYAM\",\n      \"unit\": \"Kg\",\n      \"jumlah_koperasi\": 1\n    }\n  ],\n  \"total\": 8,\n  \"limit\": 20,\n  \"offset\": 0\n}"
+            }
+          ]
         }
       ]
     },
@@ -1104,6 +1191,56 @@
               ],
               "cookie": [],
               "body": "{\n  \"detail\": \"Kuota Gemini habis, coba lagi nanti atau ganti GEMINI_API_KEY_REI\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tanya Riwayat (Supabase)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/tanya/riwayat?limit=50&offset=0"
+          },
+          "response": [
+            {
+              "name": "200 OK — riwayat tanya AI dari Supabase",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/tanya/riwayat?limit=50&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "koperasi",
+                    "{{transaksi_koperasi_ref}}",
+                    "tanya",
+                    "riwayat"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"id\": 1,\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_koperasi\": \"KOPERASI KELURAHAN MERAH PUTIH LESTARI TELUK WETAN BANGETAYU\",\n      \"pertanyaan\": \"Produk apa yang paling laris di koperasi ini?\",\n      \"jawaban\": \"Produk yang paling laris adalah GAS LPG 3KG dengan total 75 unit senilai Rp1.350.000.\",\n      \"confidence\": 1.0,\n      \"sumber_data\": [\n        \"produk_terlaris\"\n      ],\n      \"model\": \"gemini-3-flash-preview\",\n      \"dibuat_pada\": \"2026-07-10T22:45:00+07:00\"\n    }\n  ],\n  \"total\": 1,\n  \"limit\": 50,\n  \"offset\": 0\n}"
             }
           ]
         },

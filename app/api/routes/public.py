@@ -8,6 +8,8 @@ from app.db.repositories.koperasi import KoperasiRepository
 from app.db.session import get_db
 from app.schemas.common import PaginatedResponse
 from app.schemas.koperasi import (
+    GeraiKoperasi,
+    ProdukDropdownItem,
     ProfilKoperasiPublic,
     SupplyDemandKoperasi,
     SupplyDemandSummary,
@@ -39,13 +41,46 @@ async def list_koperasi_public(
                 raise HTTPException(status_code=404, detail="Koperasi tidak ditemukan")
             item = ProfilKoperasiPublic.model_validate(analysis["koperasi"])
             item.supply_demand = SupplyDemandSummary.model_validate(analysis)
+            gerai_map = await repo.list_gerai_by_koperasi_refs([koperasi_ref])
+            item.gerai = [GeraiKoperasi.model_validate(g) for g in gerai_map.get(koperasi_ref, [])]
             return PaginatedResponse(items=[item], total=1, limit=limit, offset=offset)
 
         rows, total = await repo.list_koperasi(q=q, limit=limit, offset=offset)
+        gerai_map = await repo.list_gerai_by_koperasi_refs(
+            [row["koperasi_ref"] for row in rows if row.get("koperasi_ref")]
+        )
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+
+    items: list[ProfilKoperasiPublic] = []
+    for row in rows:
+        item = ProfilKoperasiPublic.model_validate(row)
+        item.gerai = [
+            GeraiKoperasi.model_validate(g) for g in gerai_map.get(row["koperasi_ref"], [])
+        ]
+        items.append(item)
+    return PaginatedResponse(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/produk", response_model=PaginatedResponse[ProdukDropdownItem])
+async def list_produk_dropdown(
+    db: AsyncSession = Depends(get_db),
+    q: str | None = None,
+    koperasi_ref: str | None = None,
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[ProdukDropdownItem]:
+    """Nama produk unik dari produk_koperasi — untuk dropdown/autocomplete.
+    `q` untuk pencarian (ILIKE), `koperasi_ref` untuk membatasi ke satu koperasi."""
+    repo = KoperasiRepository(db)
+    try:
+        rows, total = await repo.list_produk_unik(
+            q=q, koperasi_ref=koperasi_ref, limit=limit, offset=offset
+        )
     except (SQLAlchemyError, OSError) as exc:
         raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
     return PaginatedResponse(
-        items=[ProfilKoperasiPublic.model_validate(row) for row in rows],
+        items=[ProdukDropdownItem.model_validate(row) for row in rows],
         total=total,
         limit=limit,
         offset=offset,

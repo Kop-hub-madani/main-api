@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     gemini_api_key_rei: str = ""
     gemini_tanya_model: str = "gemini-3-flash-preview"
 
+    # Supabase — DB tambahan milik tim (riwayat tanya AI, dsb.).
+    # Isi dengan connection string dari dashboard Supabase (Connect → URI).
+    supabase_db_url: str = ""
+
     verification_tolerance: float = 0.10
     min_confidence: float = 0.50
 
@@ -43,6 +47,16 @@ class Settings(BaseSettings):
             f"postgresql+asyncpg://{user}:{password}"
             f"@{self.db_host}:{self.db_port}/{self.db_database}"
         )
+
+    @property
+    def supabase_database_url(self) -> str:
+        """Connection string Supabase dalam format asyncpg."""
+        url = self.supabase_db_url.strip()
+        if url.startswith("postgresql://"):
+            url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+        elif url.startswith("postgres://"):
+            url = url.replace("postgres://", "postgresql+asyncpg://", 1)
+        return url
 
     @property
     def cors_origins(self) -> list[str]:

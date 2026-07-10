@@ -526,6 +526,67 @@ class KoperasiRepository:
             )
         return await self._list_rows(table, limit=limit, offset=offset, order_by="1")
 
+    async def list_produk_unik(
+        self,
+        *,
+        q: str | None = None,
+        koperasi_ref: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Nama produk unik dari produk_koperasi — untuk dropdown."""
+        table = table_name("produk_koperasi", shared=True)
+        conditions = ["nama_produk IS NOT NULL", "TRIM(nama_produk) <> ''"]
+        params: dict[str, Any] = {}
+        if q:
+            conditions.append("nama_produk ILIKE :q")
+            params["q"] = f"%{q}%"
+        if koperasi_ref:
+            conditions.append("koperasi_ref = :koperasi_ref")
+            params["koperasi_ref"] = koperasi_ref
+        where = " AND ".join(conditions)
+
+        count_result = await self.session.execute(
+            text(f"SELECT COUNT(DISTINCT nama_produk) FROM {table} WHERE {where}"),
+            params,
+        )
+        total = int(count_result.scalar_one())
+
+        result = await self.session.execute(
+            text(
+                f"""
+                SELECT
+                    nama_produk,
+                    MODE() WITHIN GROUP (ORDER BY unit) AS unit,
+                    COUNT(DISTINCT koperasi_ref) AS jumlah_koperasi
+                FROM {table}
+                WHERE {where}
+                GROUP BY nama_produk
+                ORDER BY nama_produk
+                LIMIT :limit OFFSET :offset
+                """
+            ),
+            {**params, "limit": limit, "offset": offset},
+        )
+        return [dict(row) for row in result.mappings().all()], total
+
+    async def list_gerai_by_koperasi_refs(
+        self, koperasi_refs: list[str]
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Gerai untuk banyak koperasi sekaligus, dikelompokkan per koperasi_ref."""
+        if not koperasi_refs:
+            return {}
+        table = table_name("gerai_koperasi", shared=True)
+        stmt = text(
+            f"SELECT * FROM {table} WHERE koperasi_ref IN :koperasi_refs ORDER BY koperasi_ref"
+        ).bindparams(bindparam("koperasi_refs", expanding=True))
+        result = await self.session.execute(stmt, {"koperasi_refs": koperasi_refs})
+        grouped: dict[str, list[dict[str, Any]]] = {}
+        for row in result.mappings().all():
+            normalized = _normalize_row(dict(row))
+            grouped.setdefault(normalized["koperasi_ref"], []).append(normalized)
+        return grouped
+
     async def _table_exists(self, table: str) -> bool:
         result = await self.session.execute(
             text("SELECT to_regclass(:table_name) IS NOT NULL"),
