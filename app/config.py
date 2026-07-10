@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     max_audio_bytes: int = 10_485_760
     max_image_bytes: int = 5_242_880
 
+    jwt_secret_key: str = "change-me-in-production"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 1440
+
     @property
     def database_url(self) -> str:
         user = quote_plus(self.db_username)

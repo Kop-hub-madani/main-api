@@ -40,8 +40,10 @@ SHARED_TABLES = frozenset(
 # Team-owned tables — writes must use TABLE_PREFIX to avoid cross-team collisions.
 PREFIXED_TABLES = frozenset(
     {
+        "anggota_koperasi",
         "barang_masuk_produk",
         "inventaris_produk",
+        "pengguna_app",
     }
 )
 

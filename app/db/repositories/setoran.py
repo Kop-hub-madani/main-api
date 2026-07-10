@@ -1,20 +1,13 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
-import secrets
-import string
 from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.ref import generate_ref
 from app.db.tables import table_name
-
-
-def _generate_ref(prefix: str, length: int = 12) -> str:
-    alphabet = string.ascii_uppercase + string.digits
-    suffix = "".join(secrets.choice(alphabet) for _ in range(length))
-    return f"{prefix}-{suffix}"
 
 
 @dataclass
@@ -42,28 +35,30 @@ class KomoditasRecord:
 class SetoranRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
-        self._anggota = table_name("anggota_koperasi", shared=True)
+        self._anggota_shared = table_name("anggota_koperasi", shared=True)
+        self._anggota_team = table_name("anggota_koperasi", shared=False)
         self._produk = table_name("produk_koperasi", shared=True)
         self._komoditas = table_name("referensi_komoditas_desa", shared=True)
         self._barang_masuk = table_name("barang_masuk_produk", shared=False)
         self._inventaris = table_name("inventaris_produk", shared=False)
 
     async def get_anggota(self, anggota_ref: str, koperasi_ref: str) -> AnggotaRecord | None:
-        result = await self.session.execute(
-            text(
-                f"""
-                SELECT anggota_ref, koperasi_ref, nama
-                FROM {self._anggota}
-                WHERE anggota_ref = :anggota_ref AND koperasi_ref = :koperasi_ref
-                LIMIT 1
-                """
-            ),
-            {"anggota_ref": anggota_ref, "koperasi_ref": koperasi_ref},
-        )
-        row = result.mappings().first()
-        if not row:
-            return None
-        return AnggotaRecord(**row)
+        for table in (self._anggota_shared, self._anggota_team):
+            result = await self.session.execute(
+                text(
+                    f"""
+                    SELECT anggota_ref, koperasi_ref, nama
+                    FROM {table}
+                    WHERE anggota_ref = :anggota_ref AND koperasi_ref = :koperasi_ref
+                    LIMIT 1
+                    """
+                ),
+                {"anggota_ref": anggota_ref, "koperasi_ref": koperasi_ref},
+            )
+            row = result.mappings().first()
+            if row:
+                return AnggotaRecord(**row)
+        return None
 
     async def list_produk_by_koperasi(self, koperasi_ref: str) -> list[ProdukRecord]:
         result = await self.session.execute(
@@ -114,8 +109,8 @@ class SetoranRepository:
         keterangan: dict[str, Any],
     ) -> dict[str, Any]:
         now = datetime.now(timezone.utc).replace(tzinfo=None)
-        barang_masuk_ref = _generate_ref("BM")
-        inventaris_ref = _generate_ref("INV")
+        barang_masuk_ref = generate_ref("BM")
+        inventaris_ref = generate_ref("INV")
 
         await self.session.execute(
             text(

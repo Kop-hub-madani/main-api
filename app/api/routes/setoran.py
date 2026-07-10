@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps.auth import AuthenticatedUser, require_approved_member
 from app.config import get_settings
 from app.db.repositories.setoran import SetoranRepository
 from app.db.session import get_db
@@ -47,15 +48,14 @@ async def _read_upload(upload: UploadFile, max_bytes: int, allowed: set[str]) ->
 
 @router.post("/voice", response_model=VoiceResponse)
 async def process_voice(
-    anggota_ref: str = Form(...),
-    koperasi_ref: str = Form(...),
     audio: UploadFile | None = File(None),
     text: str | None = Form(None),
+    user: AuthenticatedUser = Depends(require_approved_member),
     db: AsyncSession = Depends(get_db),
 ) -> VoiceResponse:
     repo = SetoranRepository(db)
     try:
-        anggota = await repo.get_anggota(anggota_ref, koperasi_ref)
+        anggota = await repo.get_anggota(user.anggota_ref, user.koperasi_ref)
     except (SQLAlchemyError, OSError) as exc:
         raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
     if not anggota:
@@ -86,6 +86,7 @@ async def verify_deposit_image(
     komoditas: str = Form(...),
     jumlah_klaim: float = Form(..., gt=0),
     satuan: str = Form(...),
+    _: AuthenticatedUser = Depends(require_approved_member),
 ) -> VerifyResponse:
     if not settings.gemini_api_key:
         raise HTTPException(status_code=503, detail="GEMINI_API_KEY belum dikonfigurasi")
@@ -102,6 +103,7 @@ async def verify_deposit_image(
 @router.post("/submit", response_model=SubmitResponse)
 async def submit_deposit(
     body: SubmitRequest,
+    user: AuthenticatedUser = Depends(require_approved_member),
     db: AsyncSession = Depends(get_db),
 ) -> SubmitResponse:
     _require_table_prefix()
@@ -109,7 +111,7 @@ async def submit_deposit(
     catalog = CatalogService()
 
     try:
-        anggota = await repo.get_anggota(body.anggota_ref, body.koperasi_ref)
+        anggota = await repo.get_anggota(user.anggota_ref, user.koperasi_ref)
     except (SQLAlchemyError, OSError) as exc:
         raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
     if not anggota:
@@ -122,7 +124,7 @@ async def submit_deposit(
         )
 
     try:
-        products = await repo.list_produk_by_koperasi(body.koperasi_ref)
+        products = await repo.list_produk_by_koperasi(user.koperasi_ref)
         komoditas_list = await repo.list_komoditas()
     except (SQLAlchemyError, OSError) as exc:
         raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
@@ -136,12 +138,12 @@ async def submit_deposit(
     if not produk:
         raise HTTPException(
             status_code=404,
-            detail=f"Produk '{komoditas}' tidak ditemukan untuk koperasi {body.koperasi_ref}",
+            detail=f"Produk '{komoditas}' tidak ditemukan untuk koperasi {user.koperasi_ref}",
         )
 
     db_status = "Approved" if body.verification.status == VerificationStatus.MATCH else "Pending Review"
     keterangan = {
-        "anggota_ref": body.anggota_ref,
+        "anggota_ref": user.anggota_ref,
         "transcript": body.parsed.transcript,
         "komoditas": komoditas,
         "jumlah_klaim": body.parsed.jumlah,
@@ -155,8 +157,8 @@ async def submit_deposit(
 
     try:
         result = await repo.submit_setoran(
-            koperasi_ref=body.koperasi_ref,
-            anggota_ref=body.anggota_ref,
+            koperasi_ref=user.koperasi_ref,
+            anggota_ref=user.anggota_ref,
             produk_sample_id=produk.produk_sample_id,
             nama_produk=produk.nama_produk or komoditas,
             jumlah_masuk=body.parsed.jumlah,

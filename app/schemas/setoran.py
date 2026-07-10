@@ -33,8 +33,6 @@ class VerifyResponse(BaseModel):
 
 
 class SubmitRequest(BaseModel):
-    anggota_ref: str
-    koperasi_ref: str
     parsed: ParsedDeposit
     verification: VerifyResponse
 

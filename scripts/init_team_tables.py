@@ -25,6 +25,8 @@ async def main() -> None:
 
     barang_masuk = table_name("barang_masuk_produk", shared=False)
     inventaris = table_name("inventaris_produk", shared=False)
+    pengguna = table_name("pengguna_app", shared=False)
+    anggota_team = table_name("anggota_koperasi", shared=False)
     prefix = settings.table_prefix
 
     engine = create_async_engine(settings.database_url, echo=True)
@@ -72,6 +74,42 @@ async def main() -> None:
         await conn.execute(
             text(
                 f"""
+                CREATE TABLE IF NOT EXISTS {pengguna} (
+                    pengguna_ref TEXT PRIMARY KEY,
+                    anggota_ref TEXT NOT NULL,
+                    koperasi_ref TEXT NOT NULL,
+                    nik TEXT NOT NULL,
+                    password_hash TEXT NOT NULL,
+                    dibuat_pada TIMESTAMP WITHOUT TIME ZONE,
+                    diperbarui_pada TIMESTAMP WITHOUT TIME ZONE
+                )
+                """
+            )
+        )
+        await conn.execute(
+            text(
+                f"""
+                CREATE TABLE IF NOT EXISTS {anggota_team} (
+                    anggota_ref TEXT PRIMARY KEY,
+                    koperasi_ref TEXT NOT NULL,
+                    nama TEXT,
+                    nik TEXT,
+                    kode_wilayah TEXT,
+                    jenis_kelamin TEXT,
+                    status_keanggotaan TEXT,
+                    tanggal_terdaftar TIMESTAMP WITHOUT TIME ZONE,
+                    dibuat_pada TIMESTAMP WITHOUT TIME ZONE,
+                    diperbarui_pada TIMESTAMP WITHOUT TIME ZONE,
+                    file_ktp TEXT,
+                    status_akun TEXT,
+                    pekerjaan TEXT
+                )
+                """
+            )
+        )
+        await conn.execute(
+            text(
+                f"""
                 CREATE INDEX IF NOT EXISTS idx_{prefix}_barang_masuk_koperasi
                 ON {barang_masuk} (koperasi_ref)
                 """
@@ -85,9 +123,33 @@ async def main() -> None:
                 """
             )
         )
+        await conn.execute(
+            text(
+                f"""
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_{prefix}_pengguna_nik_koperasi
+                ON {pengguna} (nik, koperasi_ref)
+                """
+            )
+        )
+        await conn.execute(
+            text(
+                f"""
+                CREATE INDEX IF NOT EXISTS idx_{prefix}_pengguna_anggota
+                ON {pengguna} (anggota_ref)
+                """
+            )
+        )
+        await conn.execute(
+            text(
+                f"""
+                CREATE INDEX IF NOT EXISTS idx_{prefix}_anggota_koperasi_nik
+                ON {anggota_team} (nik, koperasi_ref)
+                """
+            )
+        )
 
     await engine.dispose()
-    print(f"OK: ensured tables {barang_masuk}, {inventaris}")
+    print(f"OK: ensured tables {barang_masuk}, {inventaris}, {pengguna}, {anggota_team}")
 
 
 if __name__ == "__main__":
