@@ -1,0 +1,60 @@
+{
+  "info": {
+    "name": "Kop-Hub Madani API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health"
+      }
+    },
+    {
+      "name": "Setoran Voice (text fallback)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "anggota_ref", "value": "ANG-EXAMPLE123", "type": "text" },
+            { "key": "koperasi_ref", "value": "KOP-539EF09CDAAD", "type": "text" },
+            { "key": "text", "value": "setor 200 butir telur hari ini", "type": "text" }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/setoran/voice"
+      }
+    },
+    {
+      "name": "Setoran Verify",
+      "request": {
+        "method": "POST",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "image", "type": "file", "src": [] },
+            { "key": "komoditas", "value": "telur", "type": "text" },
+            { "key": "jumlah_klaim", "value": "200", "type": "text" },
+            { "key": "satuan", "value": "butir", "type": "text" }
+          ]
+        },
+        "url": "{{base_url}}/api/v1/setoran/verify"
+      }
+    },
+    {
+      "name": "Setoran Submit",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"anggota_ref\": \"ANG-EXAMPLE123\",\n  \"koperasi_ref\": \"KOP-539EF09CDAAD\",\n  \"parsed\": {\n    \"komoditas\": \"telur\",\n    \"jumlah\": 200,\n    \"satuan\": \"butir\",\n    \"intent\": \"setoran\",\n    \"confidence\": 0.92,\n    \"transcript\": \"setor 200 butir telur hari ini\"\n  },\n  \"verification\": {\n    \"visual_count\": 195,\n    \"status\": \"match\",\n    \"confidence\": 0.88,\n    \"notes\": \"Terlihat sekitar 195 butir telur\"\n  }\n}"
+        },
+        "url": "{{base_url}}/api/v1/setoran/submit"
+      }
+    }
+  ],
+  "variable": [{ "key": "base_url", "value": "http://localhost:8000" }]
+}
