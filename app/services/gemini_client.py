@@ -66,6 +66,27 @@ class GeminiClient:
 
         raise ValueError("Audio atau teks fallback diperlukan")
 
+    async def ask_about_koperasi(
+        self,
+        pertanyaan: str,
+        context: dict[str, Any],
+    ) -> dict[str, Any]:
+        system = (
+            "Kamu adalah asisten pintar koperasi desa (kopdes) Indonesia. "
+            "Jawab pertanyaan pengguna berdasarkan data koperasi pada konteks JSON yang diberikan. "
+            "Jawab dalam Bahasa Indonesia yang ramah dan ringkas. "
+            "Jika jawabannya tidak ada di data konteks, katakan dengan jujur bahwa datanya tidak tersedia — "
+            "jangan mengarang angka. "
+            "Kembalikan JSON dengan field: jawaban (string), confidence (0-1), "
+            "sumber_data (array of string, bagian konteks yang dipakai, mis. 'profil', 'penjualan')."
+        )
+        contents: list[Any] = [
+            "Data koperasi (JSON):\n" + json.dumps(context, ensure_ascii=False, default=str),
+            f"Pertanyaan: {pertanyaan}",
+        ]
+        raw = await self.generate_text(self.settings.gemini_model, contents, system)
+        return self._parse_json_response(raw)
+
     async def verify_image(
         self,
         image_bytes: bytes,

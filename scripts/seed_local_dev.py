@@ -77,6 +77,84 @@ async def main() -> None:
                 """
             )
         )
+        # Columns used by the supply-demand endpoint (older local DBs miss them).
+        for ddl in (
+            "ALTER TABLE referensi_wilayah ADD COLUMN IF NOT EXISTS provinsi TEXT",
+            "ALTER TABLE referensi_wilayah ADD COLUMN IF NOT EXISTS kab_kota TEXT",
+            "ALTER TABLE referensi_wilayah ADD COLUMN IF NOT EXISTS kecamatan TEXT",
+            "ALTER TABLE referensi_wilayah ADD COLUMN IF NOT EXISTS desa_kelurahan TEXT",
+            "ALTER TABLE referensi_koperasi_wilayah ADD COLUMN IF NOT EXISTS dibuat_pada TIMESTAMP WITHOUT TIME ZONE",
+            "ALTER TABLE referensi_koperasi_wilayah ADD COLUMN IF NOT EXISTS diperbarui_pada TIMESTAMP WITHOUT TIME ZONE",
+        ):
+            await conn.execute(text(ddl))
+        for ddl in (
+            """
+            CREATE TABLE IF NOT EXISTS produk_koperasi (
+                produk_sample_id TEXT PRIMARY KEY,
+                koperasi_ref TEXT NOT NULL,
+                kode_barcode TEXT,
+                nama_produk TEXT,
+                unit TEXT,
+                dibuat_pada TIMESTAMP WITHOUT TIME ZONE,
+                diperbarui_pada TIMESTAMP WITHOUT TIME ZONE
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS inventaris_produk (
+                inventaris_ref TEXT PRIMARY KEY,
+                produk_sample_id TEXT,
+                koperasi_ref TEXT NOT NULL,
+                nama_produk TEXT,
+                stok NUMERIC,
+                kode_barcode TEXT,
+                dibuat_pada TIMESTAMP WITHOUT TIME ZONE,
+                diperbarui_pada TIMESTAMP WITHOUT TIME ZONE
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS barang_masuk_produk (
+                barang_masuk_ref TEXT PRIMARY KEY,
+                produk_sample_id TEXT,
+                koperasi_ref TEXT NOT NULL,
+                nama_produk TEXT,
+                jumlah_masuk NUMERIC,
+                jumlah_tersedia NUMERIC,
+                status TEXT,
+                tanggal_masuk TIMESTAMP WITHOUT TIME ZONE,
+                dibuat_pada TIMESTAMP WITHOUT TIME ZONE,
+                diperbarui_pada TIMESTAMP WITHOUT TIME ZONE
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS barang_keluar_produk (
+                __row_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                transaksi_sample_id TEXT,
+                produk_sample_id TEXT,
+                koperasi_ref TEXT NOT NULL,
+                nama_produk TEXT,
+                jumlah_keluar NUMERIC,
+                harga NUMERIC,
+                total_nilai NUMERIC,
+                tanggal_keluar TIMESTAMP WITHOUT TIME ZONE,
+                dibuat_pada TIMESTAMP WITHOUT TIME ZONE,
+                diperbarui_pada TIMESTAMP WITHOUT TIME ZONE
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS referensi_komoditas_desa (
+                komoditas_ref TEXT PRIMARY KEY,
+                kode_wilayah TEXT,
+                nama_komoditas TEXT,
+                luas_area TEXT,
+                volume TEXT,
+                jumlah_sdm_terlibat INTEGER,
+                nilai_potensi_desa NUMERIC,
+                dibuat_pada TIMESTAMP WITHOUT TIME ZONE,
+                diperbarui_pada TIMESTAMP WITHOUT TIME ZONE
+            )
+            """,
+        ):
+            await conn.execute(text(ddl))
         await conn.execute(
             text(
                 """
@@ -206,9 +284,15 @@ async def main() -> None:
         await conn.execute(
             text(
                 """
-                INSERT INTO referensi_wilayah (kode_wilayah, nama_wilayah)
-                VALUES (:kode, 'Desa Test')
-                ON CONFLICT (kode_wilayah) DO NOTHING
+                INSERT INTO referensi_wilayah (
+                    kode_wilayah, nama_wilayah, provinsi, kab_kota, kecamatan, desa_kelurahan
+                )
+                VALUES (:kode, 'Desa Test', 'Jawa Barat', 'Kab. Bogor', 'Cibinong', 'Desa Test')
+                ON CONFLICT (kode_wilayah) DO UPDATE
+                SET provinsi = EXCLUDED.provinsi,
+                    kab_kota = EXCLUDED.kab_kota,
+                    kecamatan = EXCLUDED.kecamatan,
+                    desa_kelurahan = EXCLUDED.desa_kelurahan
                 """
             ),
             {"kode": KODE_WILAYAH},
@@ -342,6 +426,133 @@ async def main() -> None:
                 "now": now,
             },
         )
+
+        # Sample supply & demand data for /public/koperasi/{ref}/supply-demand.
+        produk_samples = [
+            # (produk_sample_id, nama, unit, stok, masuk, keluar)
+            ("PROD-TELUR-001", "Telur Ayam", "butir", 200, 300, 180),
+            ("PROD-BERAS-001", "Beras Premium", "kg", 30, 50, 160),
+            ("PROD-KOPI-001", "Kopi Robusta", "kg", 150, 120, 40),
+            ("PROD-CABAI-001", "Cabai Merah", "kg", 10, 20, 90),
+            ("PROD-GULA-001", "Gula Pasir", "kg", 80, 40, 70),
+            ("PROD-MINYAK-001", "Minyak Goreng", "liter", 60, 30, 20),
+        ]
+        for produk_id, nama, unit, stok, masuk, keluar in produk_samples:
+            await conn.execute(
+                text(
+                    """
+                    INSERT INTO produk_koperasi (
+                        produk_sample_id, koperasi_ref, nama_produk, unit,
+                        dibuat_pada, diperbarui_pada
+                    ) VALUES (:produk_id, :koperasi_ref, :nama, :unit, :now, :now)
+                    ON CONFLICT (produk_sample_id) DO UPDATE
+                    SET nama_produk = EXCLUDED.nama_produk, unit = EXCLUDED.unit
+                    """
+                ),
+                {
+                    "produk_id": produk_id,
+                    "koperasi_ref": KOPERASI_REF,
+                    "nama": nama,
+                    "unit": unit,
+                    "now": now,
+                },
+            )
+            await conn.execute(
+                text(
+                    """
+                    INSERT INTO inventaris_produk (
+                        inventaris_ref, produk_sample_id, koperasi_ref,
+                        nama_produk, stok, dibuat_pada, diperbarui_pada
+                    ) VALUES (:ref, :produk_id, :koperasi_ref, :nama, :stok, :now, :now)
+                    ON CONFLICT (inventaris_ref) DO UPDATE
+                    SET stok = EXCLUDED.stok
+                    """
+                ),
+                {
+                    "ref": f"INV-{produk_id}",
+                    "produk_id": produk_id,
+                    "koperasi_ref": KOPERASI_REF,
+                    "nama": nama,
+                    "stok": stok,
+                    "now": now,
+                },
+            )
+            await conn.execute(
+                text(
+                    """
+                    INSERT INTO barang_masuk_produk (
+                        barang_masuk_ref, produk_sample_id, koperasi_ref,
+                        nama_produk, jumlah_masuk, status, tanggal_masuk,
+                        dibuat_pada, diperbarui_pada
+                    ) VALUES (:ref, :produk_id, :koperasi_ref, :nama, :masuk, 'Approved', :now, :now, :now)
+                    ON CONFLICT (barang_masuk_ref) DO UPDATE
+                    SET jumlah_masuk = EXCLUDED.jumlah_masuk
+                    """
+                ),
+                {
+                    "ref": f"BM-{produk_id}",
+                    "produk_id": produk_id,
+                    "koperasi_ref": KOPERASI_REF,
+                    "nama": nama,
+                    "masuk": masuk,
+                    "now": now,
+                },
+            )
+            await conn.execute(
+                text(
+                    """
+                    DELETE FROM barang_keluar_produk
+                    WHERE koperasi_ref = :koperasi_ref AND produk_sample_id = :produk_id
+                    """
+                ),
+                {"koperasi_ref": KOPERASI_REF, "produk_id": produk_id},
+            )
+            await conn.execute(
+                text(
+                    """
+                    INSERT INTO barang_keluar_produk (
+                        transaksi_sample_id, produk_sample_id, koperasi_ref,
+                        nama_produk, jumlah_keluar, tanggal_keluar,
+                        dibuat_pada, diperbarui_pada
+                    ) VALUES (:trx, :produk_id, :koperasi_ref, :nama, :keluar, :now, :now, :now)
+                    """
+                ),
+                {
+                    "trx": f"TRX-{produk_id}",
+                    "produk_id": produk_id,
+                    "koperasi_ref": KOPERASI_REF,
+                    "nama": nama,
+                    "keluar": keluar,
+                    "now": now,
+                },
+            )
+
+        komoditas_samples = [
+            ("KOM-TELUR-001", "Telur", 500_000_000),
+            ("KOM-KOPI-001", "Kopi", 750_000_000),
+            ("KOM-PADI-001", "Padi", 300_000_000),
+            ("KOM-CABAI-001", "Cabai", 200_000_000),
+        ]
+        for komoditas_ref, nama, potensi in komoditas_samples:
+            await conn.execute(
+                text(
+                    """
+                    INSERT INTO referensi_komoditas_desa (
+                        komoditas_ref, kode_wilayah, nama_komoditas,
+                        nilai_potensi_desa, dibuat_pada, diperbarui_pada
+                    ) VALUES (:ref, :kode, :nama, :potensi, :now, :now)
+                    ON CONFLICT (komoditas_ref) DO UPDATE
+                    SET nilai_potensi_desa = EXCLUDED.nilai_potensi_desa
+                    """
+                ),
+                {
+                    "ref": komoditas_ref,
+                    "kode": KODE_WILAYAH,
+                    "nama": nama,
+                    "potensi": potensi,
+                    "now": now,
+                },
+            )
 
     await engine.dispose()
 

@@ -1,6 +1,7 @@
+from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -267,6 +268,190 @@ class KoperasiRepository:
         detail["barang_keluar"] = barang_rows
         return detail
 
+    async def get_penjualan_harian(
+        self,
+        koperasi_ref: str,
+        tanggal: date,
+        *,
+        riwayat_days: int = 7,
+    ) -> dict[str, Any]:
+        """Ringkasan penjualan harian dari transaksi_penjualan.
+
+        Kalau tidak ada transaksi pada tanggal yang diminta, jatuh ke tanggal
+        terakhir yang punya transaksi (is_fallback=True).
+        """
+        transaksi_table = table_name("transaksi_penjualan", shared=True)
+        barang_table = table_name("barang_keluar_produk", shared=True)
+
+        # Tanggal terakhir yang punya transaksi <= tanggal diminta;
+        # kalau belum ada sama sekali, pakai transaksi paling baru.
+        result = await self.session.execute(
+            text(
+                f"""
+                SELECT COALESCE(
+                    MAX(DATE(tanggal_dibuat)) FILTER (WHERE DATE(tanggal_dibuat) <= :tanggal),
+                    MAX(DATE(tanggal_dibuat))
+                )
+                FROM {transaksi_table}
+                WHERE koperasi_ref = :koperasi_ref AND tanggal_dibuat IS NOT NULL
+                """
+            ),
+            {"koperasi_ref": koperasi_ref, "tanggal": tanggal},
+        )
+        tanggal_data = result.scalar()
+
+        summary: dict[str, Any] = {
+            "koperasi_ref": koperasi_ref,
+            "tanggal_diminta": tanggal,
+            "tanggal_data": tanggal_data,
+            "is_fallback": tanggal_data is not None and tanggal_data != tanggal,
+            "ringkasan": {
+                "jumlah_transaksi": 0,
+                "total_penjualan": 0,
+                "total_item_terjual": 0,
+            },
+            "produk_terjual": [],
+            "transaksi": [],
+            "riwayat_harian": [],
+        }
+        if tanggal_data is None:
+            return summary
+
+        result = await self.session.execute(
+            text(
+                f"""
+                SELECT * FROM {transaksi_table}
+                WHERE koperasi_ref = :koperasi_ref
+                  AND DATE(tanggal_dibuat) = :tanggal_data
+                ORDER BY tanggal_dibuat
+                """
+            ),
+            {"koperasi_ref": koperasi_ref, "tanggal_data": tanggal_data},
+        )
+        transaksi_rows = [_normalize_row(dict(row)) for row in result.mappings().all()]
+        summary["transaksi"] = transaksi_rows
+        summary["ringkasan"]["jumlah_transaksi"] = len(transaksi_rows)
+        summary["ringkasan"]["total_penjualan"] = float(
+            sum(row.get("total_pembayaran") or 0 for row in transaksi_rows)
+        )
+
+        result = await self.session.execute(
+            text(
+                f"""
+                SELECT
+                    MAX(b.produk_sample_id) AS produk_sample_id,
+                    MAX(b.nama_produk) AS nama_produk,
+                    SUM(COALESCE(b.jumlah_keluar, 0)) AS jumlah_terjual,
+                    SUM(COALESCE(b.total_nilai, 0)) AS total_nilai
+                FROM {barang_table} b
+                JOIN {transaksi_table} t
+                  ON t.transaksi_sample_id = b.transaksi_sample_id
+                 AND t.koperasi_ref = b.koperasi_ref
+                WHERE b.koperasi_ref = :koperasi_ref
+                  AND DATE(t.tanggal_dibuat) = :tanggal_data
+                GROUP BY COALESCE(b.produk_sample_id, b.nama_produk)
+                ORDER BY jumlah_terjual DESC
+                """
+            ),
+            {"koperasi_ref": koperasi_ref, "tanggal_data": tanggal_data},
+        )
+        produk_rows = [dict(row) for row in result.mappings().all()]
+        summary["produk_terjual"] = produk_rows
+        summary["ringkasan"]["total_item_terjual"] = float(
+            sum(row.get("jumlah_terjual") or 0 for row in produk_rows)
+        )
+
+        riwayat_start = tanggal - timedelta(days=riwayat_days - 1)
+        result = await self.session.execute(
+            text(
+                f"""
+                SELECT
+                    DATE(tanggal_dibuat) AS tanggal,
+                    COUNT(*) AS jumlah_transaksi,
+                    COALESCE(SUM(total_pembayaran), 0) AS total_penjualan
+                FROM {transaksi_table}
+                WHERE koperasi_ref = :koperasi_ref
+                  AND DATE(tanggal_dibuat) BETWEEN :riwayat_start AND :tanggal
+                GROUP BY DATE(tanggal_dibuat)
+                ORDER BY tanggal DESC
+                """
+            ),
+            {"koperasi_ref": koperasi_ref, "riwayat_start": riwayat_start, "tanggal": tanggal},
+        )
+        summary["riwayat_harian"] = [dict(row) for row in result.mappings().all()]
+        return summary
+
+    async def _count_by_koperasi(self, base_table: str, koperasi_ref: str) -> int:
+        table = table_name(base_table, shared=True)
+        result = await self.session.execute(
+            text(f"SELECT COUNT(*) FROM {table} WHERE koperasi_ref = :koperasi_ref"),
+            {"koperasi_ref": koperasi_ref},
+        )
+        return int(result.scalar_one())
+
+    async def get_koperasi_context(self, koperasi_ref: str) -> dict[str, Any] | None:
+        """Kumpulkan data koperasi sebagai konteks untuk asisten AI (tanya kopdes)."""
+        profil = await self.get_koperasi(koperasi_ref)
+        if not profil:
+            return None
+
+        wilayah_rows, _ = await self.list_koperasi_wilayah(koperasi_ref, limit=20, offset=0)
+        produk_rows, _ = await self.list_by_koperasi("produk_koperasi", koperasi_ref, limit=50, offset=0)
+
+        transaksi_table = table_name("transaksi_penjualan", shared=True)
+        result = await self.session.execute(
+            text(
+                f"""
+                SELECT
+                    COUNT(*) AS total_transaksi,
+                    COALESCE(SUM(total_pembayaran), 0) AS total_nilai,
+                    MIN(DATE(tanggal_dibuat)) AS transaksi_pertama,
+                    MAX(DATE(tanggal_dibuat)) AS transaksi_terakhir
+                FROM {transaksi_table}
+                WHERE koperasi_ref = :koperasi_ref
+                """
+            ),
+            {"koperasi_ref": koperasi_ref},
+        )
+        penjualan = dict(result.mappings().one())
+
+        barang_table = table_name("barang_keluar_produk", shared=True)
+        result = await self.session.execute(
+            text(
+                f"""
+                SELECT
+                    MAX(nama_produk) AS nama_produk,
+                    SUM(COALESCE(jumlah_keluar, 0)) AS jumlah_terjual,
+                    SUM(COALESCE(total_nilai, 0)) AS total_nilai
+                FROM {barang_table}
+                WHERE koperasi_ref = :koperasi_ref
+                GROUP BY COALESCE(produk_sample_id, nama_produk)
+                ORDER BY jumlah_terjual DESC
+                LIMIT 10
+                """
+            ),
+            {"koperasi_ref": koperasi_ref},
+        )
+        produk_terlaris = [dict(row) for row in result.mappings().all()]
+
+        return {
+            "profil": profil,
+            "wilayah": wilayah_rows,
+            "jumlah_anggota": await self._count_by_koperasi("anggota_koperasi", koperasi_ref),
+            "jumlah_karyawan": await self._count_by_koperasi("karyawan_koperasi", koperasi_ref),
+            "jumlah_gerai": await self._count_by_koperasi("gerai_koperasi", koperasi_ref),
+            "produk": [
+                {
+                    "produk_sample_id": row.get("produk_sample_id"),
+                    "nama_produk": row.get("nama_produk"),
+                    "unit": row.get("unit"),
+                }
+                for row in produk_rows
+            ],
+            "penjualan": penjualan,
+            "produk_terlaris": produk_terlaris,
+        }
+
     async def list_koperasi_wilayah(
         self,
         koperasi_ref: str,
@@ -340,3 +525,195 @@ class KoperasiRepository:
                 order_by="kode_wilayah",
             )
         return await self._list_rows(table, limit=limit, offset=offset, order_by="1")
+
+    async def _table_exists(self, table: str) -> bool:
+        result = await self.session.execute(
+            text("SELECT to_regclass(:table_name) IS NOT NULL"),
+            {"table_name": table},
+        )
+        return bool(result.scalar())
+
+    async def list_komoditas_by_wilayah(self, kode_wilayah_list: list[str]) -> list[dict[str, Any]]:
+        table = table_name("referensi_komoditas_desa", shared=True)
+        if not kode_wilayah_list or not await self._table_exists(table):
+            return []
+        stmt = text(
+            f"""
+            SELECT * FROM {table}
+            WHERE kode_wilayah IN :kode_wilayah_list
+            ORDER BY nilai_potensi_desa DESC NULLS LAST
+            """
+        ).bindparams(bindparam("kode_wilayah_list", expanding=True))
+        result = await self.session.execute(stmt, {"kode_wilayah_list": kode_wilayah_list})
+        return [_normalize_row(dict(row)) for row in result.mappings().all()]
+
+    async def _aggregate_produk_flow(self, koperasi_ref: str) -> list[dict[str, Any]]:
+        """Combine stok (inventaris), inflow (barang masuk) and outflow (barang keluar) per product."""
+        select_exprs = {
+            "stok": ("COALESCE(stok, 0)", "0", "0"),
+            "masuk": ("0", "COALESCE(jumlah_masuk, 0)", "0"),
+            "keluar": ("0", "0", "COALESCE(jumlah_keluar, 0)"),
+        }
+        candidates: list[tuple[str, str]] = [
+            (table_name("inventaris_produk", shared=True), "stok"),
+            (table_name("barang_masuk_produk", shared=True), "masuk"),
+            (table_name("barang_keluar_produk", shared=True), "keluar"),
+        ]
+        # Team-prefixed tables also feed the numbers when TABLE_PREFIX is configured.
+        try:
+            candidates.append((table_name("inventaris_produk", shared=False), "stok"))
+            candidates.append((table_name("barang_masuk_produk", shared=False), "masuk"))
+        except ValueError:
+            pass
+
+        parts: list[str] = []
+        for table, kind in candidates:
+            if not await self._table_exists(table):
+                continue
+            stok_expr, masuk_expr, keluar_expr = select_exprs[kind]
+            parts.append(
+                f"""
+                SELECT COALESCE(produk_sample_id, nama_produk) AS pid,
+                       produk_sample_id,
+                       nama_produk,
+                       {stok_expr} AS stok,
+                       {masuk_expr} AS masuk,
+                       {keluar_expr} AS keluar
+                FROM {table}
+                WHERE koperasi_ref = :koperasi_ref
+                """
+            )
+        if not parts:
+            return []
+
+        union = " UNION ALL ".join(parts)
+        result = await self.session.execute(
+            text(
+                f"""
+                SELECT
+                    pid,
+                    MAX(produk_sample_id) AS produk_sample_id,
+                    MAX(nama_produk) AS nama_produk,
+                    SUM(stok) AS stok,
+                    SUM(masuk) AS total_masuk,
+                    SUM(keluar) AS total_keluar
+                FROM ({union}) t
+                WHERE pid IS NOT NULL
+                GROUP BY pid
+                """
+            ),
+            {"koperasi_ref": koperasi_ref},
+        )
+        return [dict(row) for row in result.mappings().all()]
+
+    async def get_supply_demand(
+        self,
+        koperasi_ref: str,
+        *,
+        top_n: int = 5,
+    ) -> dict[str, Any] | None:
+        koperasi = await self.get_koperasi(koperasi_ref)
+        if not koperasi:
+            return None
+
+        wilayah_rows: list[dict[str, Any]] = []
+        link_table = table_name("referensi_koperasi_wilayah", shared=True)
+        wilayah_table = table_name("referensi_wilayah", shared=True)
+        if await self._table_exists(link_table) and await self._table_exists(wilayah_table):
+            try:
+                wilayah_rows, _ = await self.list_koperasi_wilayah(koperasi_ref, limit=100, offset=0)
+            except SQLAlchemyError:
+                await self.session.rollback()
+                wilayah_rows = []
+
+        kode_wilayah_list = [row["kode_wilayah"] for row in wilayah_rows if row.get("kode_wilayah")]
+        komoditas_rows = await self.list_komoditas_by_wilayah(kode_wilayah_list)
+
+        produk_map: dict[str, dict[str, Any]] = {}
+        produk_table = table_name("produk_koperasi", shared=True)
+        if await self._table_exists(produk_table):
+            produk_rows, _ = await self.list_by_koperasi(
+                "produk_koperasi",
+                koperasi_ref,
+                limit=10_000,
+                offset=0,
+            )
+            produk_map = {
+                row["produk_sample_id"]: row
+                for row in produk_rows
+                if row.get("produk_sample_id")
+            }
+
+        def _norm(value: Any) -> str:
+            return str(value or "").strip().lower()
+
+        komoditas_by_name = [
+            (_norm(row.get("nama_komoditas")), row)
+            for row in komoditas_rows
+            if _norm(row.get("nama_komoditas"))
+        ]
+
+        produk_list: list[dict[str, Any]] = []
+        for agg in await self._aggregate_produk_flow(koperasi_ref):
+            produk_ref = produk_map.get(agg.get("produk_sample_id") or "", {})
+            nama_produk = agg.get("nama_produk") or produk_ref.get("nama_produk")
+            stok = float(agg.get("stok") or 0)
+            total_masuk = float(agg.get("total_masuk") or 0)
+            total_keluar = float(agg.get("total_keluar") or 0)
+            surplus = stok + total_masuk - total_keluar
+
+            nama_norm = _norm(nama_produk)
+            komoditas_match = next(
+                (
+                    row
+                    for nama_komoditas, row in komoditas_by_name
+                    if nama_norm and (nama_komoditas in nama_norm or nama_norm in nama_komoditas)
+                ),
+                None,
+            )
+
+            if surplus > 0:
+                status = "surplus"
+            elif surplus < 0:
+                status = "defisit"
+            else:
+                status = "seimbang"
+
+            produk_list.append(
+                {
+                    "produk_sample_id": agg.get("produk_sample_id"),
+                    "nama_produk": nama_produk,
+                    "unit": produk_ref.get("unit"),
+                    "stok": stok,
+                    "total_masuk": total_masuk,
+                    "total_keluar": total_keluar,
+                    "surplus": surplus,
+                    "status": status,
+                    "is_komoditas_desa": komoditas_match is not None,
+                    "nilai_potensi_desa": (
+                        float(komoditas_match["nilai_potensi_desa"])
+                        if komoditas_match and komoditas_match.get("nilai_potensi_desa") is not None
+                        else None
+                    ),
+                }
+            )
+
+        top_surplus = sorted(
+            (p for p in produk_list if p["surplus"] > 0),
+            key=lambda p: p["surplus"],
+            reverse=True,
+        )[:top_n]
+        top_demand = sorted(
+            (p for p in produk_list if p["total_keluar"] > 0),
+            key=lambda p: p["total_keluar"],
+            reverse=True,
+        )[:top_n]
+
+        return {
+            "koperasi": koperasi,
+            "wilayah": wilayah_rows,
+            "total_produk": len(produk_list),
+            "top_surplus": top_surplus,
+            "top_demand": top_demand,
+            "komoditas_desa": komoditas_rows,
+        }

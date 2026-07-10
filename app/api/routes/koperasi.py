@@ -1,6 +1,8 @@
+from datetime import date
 from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from google.genai import errors as genai_errors
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,13 +30,17 @@ from app.schemas.koperasi import (
     PengajuanPembiayaan,
     PengajuanRekeningBank,
     PengurusKoperasi,
+    PenjualanHarian,
     ProdukKoperasi,
     ProfilKoperasi,
     RatKoperasi,
     SimpananAnggota,
+    TanyaKoperasiRequest,
+    TanyaKoperasiResponse,
     TransaksiDetail,
     TransaksiPenjualan,
 )
+from app.services.gemini_client import GeminiClient
 
 router = APIRouter(prefix="/koperasi", tags=["koperasi"], dependencies=[Depends(get_current_user)])
 settings = get_settings()
@@ -471,6 +477,69 @@ async def list_transaksi(
     except (SQLAlchemyError, OSError) as exc:
         raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
     return _paginated(rows, total, limit, offset, TransaksiPenjualan)
+
+
+@router.get("/{koperasi_ref}/penjualan-harian", response_model=PenjualanHarian)
+async def get_penjualan_harian(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    tanggal: Annotated[
+        date | None,
+        Query(description="Tanggal penjualan (YYYY-MM-DD), default hari ini"),
+    ] = None,
+    riwayat_days: Annotated[int, Query(ge=1, le=90)] = 7,
+) -> PenjualanHarian:
+    repo = _repo(db)
+    target = tanggal or date.today()
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        data = await repo.get_penjualan_harian(koperasi_ref, target, riwayat_days=riwayat_days)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return PenjualanHarian.model_validate(data)
+
+
+@router.post("/{koperasi_ref}/tanya", response_model=TanyaKoperasiResponse)
+async def tanya_koperasi(
+    koperasi_ref: str,
+    payload: TanyaKoperasiRequest,
+    db: AsyncSession = Depends(get_db),
+) -> TanyaKoperasiResponse:
+    if not settings.gemini_api_key:
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY belum dikonfigurasi di .env")
+
+    repo = _repo(db)
+    try:
+        context = await repo.get_koperasi_context(koperasi_ref)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    if not context:
+        raise HTTPException(status_code=404, detail="Koperasi tidak ditemukan")
+
+    gemini = GeminiClient(settings)
+    try:
+        raw = await gemini.ask_about_koperasi(payload.pertanyaan, context)
+    except genai_errors.APIError as exc:
+        if exc.code == 429:
+            detail = "Kuota Gemini habis, coba lagi nanti atau ganti GEMINI_API_KEY"
+        elif exc.code == 403:
+            detail = f"API key Gemini tidak punya akses ke model {settings.gemini_model}"
+        else:
+            detail = "Layanan AI tidak tersedia, coba lagi"
+        raise HTTPException(status_code=502, detail=detail) from exc
+    except Exception as exc:  # noqa: BLE001 — jaga-jaga error non-API (parse JSON dll.)
+        raise HTTPException(status_code=502, detail="Layanan AI tidak tersedia, coba lagi") from exc
+
+    sumber_data = raw.get("sumber_data")
+    return TanyaKoperasiResponse(
+        koperasi_ref=koperasi_ref,
+        nama_koperasi=context["profil"].get("nama_koperasi"),
+        pertanyaan=payload.pertanyaan,
+        jawaban=str(raw.get("jawaban", "")),
+        confidence=float(raw["confidence"]) if raw.get("confidence") is not None else None,
+        sumber_data=[str(item) for item in sumber_data] if isinstance(sumber_data, list) else [],
+        model=settings.gemini_model,
+    )
 
 
 @router.get("/{koperasi_ref}/transaksi/{transaksi_sample_id}", response_model=TransaksiDetail)

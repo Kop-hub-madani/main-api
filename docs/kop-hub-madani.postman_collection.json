@@ -7,7 +7,11 @@
   "auth": {
     "type": "bearer",
     "bearer": [
-      { "key": "token", "value": "{{access_token}}", "type": "string" }
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
     ]
   },
   "item": [
@@ -17,10 +21,376 @@
         {
           "name": "Health Check",
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "url": "{{base_url}}/health"
           }
+        }
+      ]
+    },
+    {
+      "name": "Public (No Auth)",
+      "description": "Endpoint publik tanpa autentikasi.\n\nSupply & demand dihitung per produk: stok (inventaris_produk) + total_masuk (barang_masuk_produk, shared + team) - total_keluar (barang_keluar_produk).\n- surplus > 0 -> status \"surplus\", < 0 -> \"defisit\", = 0 -> \"seimbang\"\n- top_surplus: 5 produk surplus terbesar; top_demand: 5 produk dengan barang keluar terbanyak\n- Produk dicocokkan ke referensi_komoditas_desa berdasarkan wilayah koperasi (is_komoditas_desa + nilai_potensi_desa)",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "List Koperasi (Public)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/public/koperasi?limit=50&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "koperasi"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "q",
+                  "value": "MERAH PUTIH",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Daftar koperasi tanpa auth. Optional: q (cari nama), limit, offset."
+          },
+          "response": [
+            {
+              "name": "200 OK - daftar koperasi",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/public/koperasi?limit=50&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "koperasi"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "q",
+                      "value": "MERAH PUTIH",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"koperasi_ref\": \"KOP-78408FE6FFA4\",\n      \"nama_koperasi\": \"KOPERASI DESA MERAH PUTIH ABADI ANGKASA WONIKI\",\n      \"status_registrasi\": \"Approved\",\n      \"bentuk_koperasi\": \"Primer\",\n      \"kategori_usaha\": \"Koperasi\",\n      \"alamat_lengkap\": \"Jalan Sopacua D**********\",\n      \"kode_pos\": \"981**\",\n      \"koordinat_dibulatkan\": \"-1.169, 136.222\",\n      \"modal_awal\": 3625000.0,\n      \"sumber_persetujuan\": \"AHU\",\n      \"pola_pengelolaan\": \"Konvensional\",\n      \"metode_pengisian\": \"Dibantu Pendamping\",\n      \"dibuat_pada\": \"2025-05-31T17:22:19\",\n      \"diperbarui_pada\": \"2026-06-08T00:07:02\",\n      \"supply_demand\": null\n    }\n  ],\n  \"total\": 8214,\n  \"limit\": 50,\n  \"offset\": 0\n}"
+            }
+          ]
+        },
+        {
+          "name": "Search Koperasi by Name",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/public/koperasi?q=MERAH PUTIH&limit=10&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "koperasi"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "MERAH PUTIH"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "Cari koperasi berdasarkan nama (ILIKE %q%)."
+          },
+          "response": [
+            {
+              "name": "200 OK - hasil pencarian",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/public/koperasi?q=MERAH PUTIH&limit=10&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "koperasi"
+                  ],
+                  "query": [
+                    {
+                      "key": "q",
+                      "value": "MERAH PUTIH"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"koperasi_ref\": \"KOP-78408FE6FFA4\",\n      \"nama_koperasi\": \"KOPERASI DESA MERAH PUTIH ABADI ANGKASA WONIKI\",\n      \"status_registrasi\": \"Approved\",\n      \"bentuk_koperasi\": \"Primer\",\n      \"kategori_usaha\": \"Koperasi\",\n      \"alamat_lengkap\": \"Jalan Sopacua D**********\",\n      \"kode_pos\": \"981**\",\n      \"koordinat_dibulatkan\": \"-1.169, 136.222\",\n      \"modal_awal\": 3625000.0,\n      \"sumber_persetujuan\": \"AHU\",\n      \"pola_pengelolaan\": \"Konvensional\",\n      \"metode_pengisian\": \"Dibantu Pendamping\",\n      \"dibuat_pada\": \"2025-05-31T17:22:19\",\n      \"diperbarui_pada\": \"2026-06-08T00:07:02\",\n      \"supply_demand\": null\n    }\n  ],\n  \"total\": 132,\n  \"limit\": 10,\n  \"offset\": 0\n}"
+            }
+          ]
+        },
+        {
+          "name": "List Koperasi + Supply Demand (koperasi_ref)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/public/koperasi?koperasi_ref={{sd_koperasi_ref}}&top=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "koperasi"
+              ],
+              "query": [
+                {
+                  "key": "koperasi_ref",
+                  "value": "{{sd_koperasi_ref}}"
+                },
+                {
+                  "key": "top",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Kalau koperasi_ref diisi, response berisi 1 koperasi itu saja dan field supply_demand terisi (top surplus, top demand, komoditas desa wilayahnya). top = jumlah item ranking (default 5, max 50)."
+          },
+          "response": [
+            {
+              "name": "200 OK - koperasi + supply_demand",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/public/koperasi?koperasi_ref={{sd_koperasi_ref}}&top=5",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "koperasi"
+                  ],
+                  "query": [
+                    {
+                      "key": "koperasi_ref",
+                      "value": "{{sd_koperasi_ref}}"
+                    },
+                    {
+                      "key": "top",
+                      "value": "5"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"items\": [\n    {\n      \"koperasi_ref\": \"KOP-EBCC54C88306\",\n      \"nama_koperasi\": \"KOPERASI KELURAHAN MERAH PUTIH MUTIARA SEJATI SADENG\",\n      \"status_registrasi\": \"Approved\",\n      \"bentuk_koperasi\": \"Primer\",\n      \"kategori_usaha\": \"Koperasi\",\n      \"pola_pengelolaan\": \"Konvensional\",\n      \"dibuat_pada\": \"2025-05-31T11:59:55\",\n      \"diperbarui_pada\": \"2026-06-08T00:25:45\",\n      \"supply_demand\": {\n        \"wilayah\": [\n          {\n            \"koperasi_ref\": \"KOP-EBCC54C88306\",\n            \"kode_wilayah\": \"33.22.01.2001\",\n            \"provinsi\": \"JAWA TENGAH\",\n            \"kab_kota\": \"KAB. SEMARANG\",\n            \"kecamatan\": \"Getasan\",\n            \"desa_kelurahan\": \"Sadeng\",\n            \"dibuat_pada\": \"2025-05-31T11:59:55\",\n            \"diperbarui_pada\": \"2026-06-08T00:25:45\"\n          }\n        ],\n        \"total_produk\": 94,\n        \"top_surplus\": [\n          {\n            \"produk_sample_id\": \"PROD-1A2B3C4D0001\",\n            \"nama_produk\": \"MASAKO SAPI 8,5 g\",\n            \"unit\": \"pcs\",\n            \"stok\": 142.0,\n            \"total_masuk\": 0.0,\n            \"total_keluar\": 0.0,\n            \"surplus\": 142.0,\n            \"status\": \"surplus\",\n            \"is_komoditas_desa\": false,\n            \"nilai_potensi_desa\": null\n          },\n          {\n            \"produk_sample_id\": \"PROD-1A2B3C4D0002\",\n            \"nama_produk\": \"INDOMIE GORENG 85g\",\n            \"unit\": \"pcs\",\n            \"stok\": 19.0,\n            \"total_masuk\": 81.0,\n            \"total_keluar\": 3.0,\n            \"surplus\": 97.0,\n            \"status\": \"surplus\",\n            \"is_komoditas_desa\": false,\n            \"nilai_potensi_desa\": null\n          },\n          {\n            \"produk_sample_id\": \"PROD-1A2B3C4D0003\",\n            \"nama_produk\": \"TELUR AYAM\",\n            \"unit\": \"butir\",\n            \"stok\": 45.0,\n            \"total_masuk\": 30.0,\n            \"total_keluar\": 5.0,\n            \"surplus\": 70.0,\n            \"status\": \"surplus\",\n            \"is_komoditas_desa\": true,\n            \"nilai_potensi_desa\": 500000000.0\n          }\n        ],\n        \"top_demand\": [\n          {\n            \"produk_sample_id\": \"PROD-1A2B3C4D0010\",\n            \"nama_produk\": \"BERAS PREMIUM 5KG\",\n            \"unit\": \"karung\",\n            \"stok\": 2.0,\n            \"total_masuk\": 10.0,\n            \"total_keluar\": 160.0,\n            \"surplus\": -148.0,\n            \"status\": \"defisit\",\n            \"is_komoditas_desa\": true,\n            \"nilai_potensi_desa\": 300000000.0\n          },\n          {\n            \"produk_sample_id\": \"PROD-1A2B3C4D0002\",\n            \"nama_produk\": \"INDOMIE GORENG 85g\",\n            \"unit\": \"pcs\",\n            \"stok\": 19.0,\n            \"total_masuk\": 81.0,\n            \"total_keluar\": 3.0,\n            \"surplus\": 97.0,\n            \"status\": \"surplus\",\n            \"is_komoditas_desa\": false,\n            \"nilai_potensi_desa\": null\n          }\n        ],\n        \"komoditas_desa\": [\n          {\n            \"komoditas_ref\": \"KOM-A177AC16BEBF\",\n            \"kode_wilayah\": \"33.22.01.2001\",\n            \"nama_komoditas\": \"Telur\",\n            \"luas_area\": \"30.00 km²\",\n            \"volume\": \"20.00 kL\",\n            \"jumlah_sdm_terlibat\": 10,\n            \"nilai_potensi_desa\": 500000000.0,\n            \"dibuat_pada\": \"2025-09-30T11:25:36\",\n            \"diperbarui_pada\": \"2025-09-30T11:25:36\"\n          },\n          {\n            \"komoditas_ref\": \"KOM-CA505D83102A\",\n            \"kode_wilayah\": \"33.22.01.2001\",\n            \"nama_komoditas\": \"Padi\",\n            \"luas_area\": \"120.00 km²\",\n            \"volume\": \"800.00 ton\",\n            \"jumlah_sdm_terlibat\": 45,\n            \"nilai_potensi_desa\": 300000000.0,\n            \"dibuat_pada\": \"2025-06-13T04:09:48\",\n            \"diperbarui_pada\": \"2025-06-13T04:09:48\"\n          }\n        ]\n      }\n    }\n  ],\n  \"total\": 1,\n  \"limit\": 50,\n  \"offset\": 0\n}"
+            },
+            {
+              "name": "404 - koperasi tidak ditemukan",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/public/koperasi?koperasi_ref=KOP-DOESNOTEXIST",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "koperasi"
+                  ],
+                  "query": [
+                    {
+                      "key": "koperasi_ref",
+                      "value": "KOP-DOESNOTEXIST"
+                    }
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"detail\": \"Koperasi tidak ditemukan\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Supply & Demand Detail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/public/koperasi/{{sd_koperasi_ref}}/supply-demand?top=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "koperasi",
+                "{{sd_koperasi_ref}}",
+                "supply-demand"
+              ],
+              "query": [
+                {
+                  "key": "top",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Analisis supply & demand satu koperasi berdasarkan wilayahnya. Berisi profil koperasi, wilayah, top_surplus, top_demand, komoditas_desa."
+          },
+          "response": [
+            {
+              "name": "200 OK - analisis supply demand",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/public/koperasi/{{sd_koperasi_ref}}/supply-demand?top=5",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "koperasi",
+                    "{{sd_koperasi_ref}}",
+                    "supply-demand"
+                  ],
+                  "query": [
+                    {
+                      "key": "top",
+                      "value": "5"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"wilayah\": [\n    {\n      \"koperasi_ref\": \"KOP-EBCC54C88306\",\n      \"kode_wilayah\": \"33.22.01.2001\",\n      \"provinsi\": \"JAWA TENGAH\",\n      \"kab_kota\": \"KAB. SEMARANG\",\n      \"kecamatan\": \"Getasan\",\n      \"desa_kelurahan\": \"Sadeng\",\n      \"dibuat_pada\": \"2025-05-31T11:59:55\",\n      \"diperbarui_pada\": \"2026-06-08T00:25:45\"\n    }\n  ],\n  \"total_produk\": 94,\n  \"top_surplus\": [\n    {\n      \"produk_sample_id\": \"PROD-1A2B3C4D0001\",\n      \"nama_produk\": \"MASAKO SAPI 8,5 g\",\n      \"unit\": \"pcs\",\n      \"stok\": 142.0,\n      \"total_masuk\": 0.0,\n      \"total_keluar\": 0.0,\n      \"surplus\": 142.0,\n      \"status\": \"surplus\",\n      \"is_komoditas_desa\": false,\n      \"nilai_potensi_desa\": null\n    },\n    {\n      \"produk_sample_id\": \"PROD-1A2B3C4D0002\",\n      \"nama_produk\": \"INDOMIE GORENG 85g\",\n      \"unit\": \"pcs\",\n      \"stok\": 19.0,\n      \"total_masuk\": 81.0,\n      \"total_keluar\": 3.0,\n      \"surplus\": 97.0,\n      \"status\": \"surplus\",\n      \"is_komoditas_desa\": false,\n      \"nilai_potensi_desa\": null\n    },\n    {\n      \"produk_sample_id\": \"PROD-1A2B3C4D0003\",\n      \"nama_produk\": \"TELUR AYAM\",\n      \"unit\": \"butir\",\n      \"stok\": 45.0,\n      \"total_masuk\": 30.0,\n      \"total_keluar\": 5.0,\n      \"surplus\": 70.0,\n      \"status\": \"surplus\",\n      \"is_komoditas_desa\": true,\n      \"nilai_potensi_desa\": 500000000.0\n    }\n  ],\n  \"top_demand\": [\n    {\n      \"produk_sample_id\": \"PROD-1A2B3C4D0010\",\n      \"nama_produk\": \"BERAS PREMIUM 5KG\",\n      \"unit\": \"karung\",\n      \"stok\": 2.0,\n      \"total_masuk\": 10.0,\n      \"total_keluar\": 160.0,\n      \"surplus\": -148.0,\n      \"status\": \"defisit\",\n      \"is_komoditas_desa\": true,\n      \"nilai_potensi_desa\": 300000000.0\n    },\n    {\n      \"produk_sample_id\": \"PROD-1A2B3C4D0002\",\n      \"nama_produk\": \"INDOMIE GORENG 85g\",\n      \"unit\": \"pcs\",\n      \"stok\": 19.0,\n      \"total_masuk\": 81.0,\n      \"total_keluar\": 3.0,\n      \"surplus\": 97.0,\n      \"status\": \"surplus\",\n      \"is_komoditas_desa\": false,\n      \"nilai_potensi_desa\": null\n    }\n  ],\n  \"komoditas_desa\": [\n    {\n      \"komoditas_ref\": \"KOM-A177AC16BEBF\",\n      \"kode_wilayah\": \"33.22.01.2001\",\n      \"nama_komoditas\": \"Telur\",\n      \"luas_area\": \"30.00 km²\",\n      \"volume\": \"20.00 kL\",\n      \"jumlah_sdm_terlibat\": 10,\n      \"nilai_potensi_desa\": 500000000.0,\n      \"dibuat_pada\": \"2025-09-30T11:25:36\",\n      \"diperbarui_pada\": \"2025-09-30T11:25:36\"\n    },\n    {\n      \"komoditas_ref\": \"KOM-CA505D83102A\",\n      \"kode_wilayah\": \"33.22.01.2001\",\n      \"nama_komoditas\": \"Padi\",\n      \"luas_area\": \"120.00 km²\",\n      \"volume\": \"800.00 ton\",\n      \"jumlah_sdm_terlibat\": 45,\n      \"nilai_potensi_desa\": 300000000.0,\n      \"dibuat_pada\": \"2025-06-13T04:09:48\",\n      \"diperbarui_pada\": \"2025-06-13T04:09:48\"\n    }\n  ],\n  \"koperasi\": {\n    \"koperasi_ref\": \"KOP-EBCC54C88306\",\n    \"nama_koperasi\": \"KOPERASI KELURAHAN MERAH PUTIH MUTIARA SEJATI SADENG\",\n    \"status_registrasi\": \"Approved\",\n    \"bentuk_koperasi\": \"Primer\",\n    \"kategori_usaha\": \"Koperasi\",\n    \"pola_pengelolaan\": \"Konvensional\",\n    \"dibuat_pada\": \"2025-05-31T11:59:55\",\n    \"diperbarui_pada\": \"2026-06-08T00:25:45\"\n  }\n}"
+            },
+            {
+              "name": "404 - koperasi tidak ditemukan",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/public/koperasi/KOP-DOESNOTEXIST/supply-demand",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "koperasi",
+                    "KOP-DOESNOTEXIST",
+                    "supply-demand"
+                  ],
+                  "query": []
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"detail\": \"Koperasi tidak ditemukan\"\n}"
+            }
+          ]
         }
       ]
     },
@@ -52,9 +422,16 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"koperasi_ref\": \"{{koperasi_ref}}\",\n  \"nik\": \"{{signup_nik}}\",\n  \"password\": \"{{signup_password}}\",\n  \"nama\": \"Budi Santoso\",\n  \"kode_wilayah\": \"11.03.04.2026\",\n  \"jenis_kelamin\": \"LAKI-LAKI\",\n  \"pekerjaan\": \"PETANI\"\n}"
@@ -87,9 +464,16 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"nik\": \"{{login_nik}}\",\n  \"password\": \"{{login_password}}\",\n  \"koperasi_ref\": \"{{koperasi_ref}}\"\n}"
@@ -115,12 +499,28 @@
             "method": "GET",
             "url": {
               "raw": "{{base_url}}/api/v1/koperasi?limit=50&offset=0",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "koperasi"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "koperasi"
+              ],
               "query": [
-                { "key": "limit", "value": "50" },
-                { "key": "offset", "value": "0" },
-                { "key": "q", "value": "MERAH PUTIH", "disabled": true }
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "q",
+                  "value": "MERAH PUTIH",
+                  "disabled": true
+                }
               ]
             }
           }
@@ -152,9 +552,23 @@
             "method": "GET",
             "url": {
               "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/anggota/{{anggota_ref}}?include=simpanan,wilayah",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "anggota", "{{anggota_ref}}"],
-              "query": [{ "key": "include", "value": "simpanan,wilayah" }]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "koperasi",
+                "{{koperasi_ref}}",
+                "anggota",
+                "{{anggota_ref}}"
+              ],
+              "query": [
+                {
+                  "key": "include",
+                  "value": "simpanan,wilayah"
+                }
+              ]
             }
           }
         },
@@ -171,12 +585,30 @@
             "method": "GET",
             "url": {
               "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/barang-keluar?limit=50&offset=0",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "barang-keluar"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "koperasi",
+                "{{koperasi_ref}}",
+                "barang-keluar"
+              ],
               "query": [
-                { "key": "limit", "value": "50" },
-                { "key": "offset", "value": "0" },
-                { "key": "transaksi_sample_id", "value": "{{transaksi_sample_id}}", "disabled": true }
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "transaksi_sample_id",
+                  "value": "{{transaksi_sample_id}}",
+                  "disabled": true
+                }
               ]
             }
           }
@@ -187,12 +619,29 @@
             "method": "GET",
             "url": {
               "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/barang-masuk?source=both&limit=50&offset=0",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "barang-masuk"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "koperasi",
+                "{{koperasi_ref}}",
+                "barang-masuk"
+              ],
               "query": [
-                { "key": "source", "value": "both" },
-                { "key": "limit", "value": "50" },
-                { "key": "offset", "value": "0" }
+                {
+                  "key": "source",
+                  "value": "both"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
               ]
             }
           }
@@ -231,12 +680,29 @@
             "method": "GET",
             "url": {
               "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/inventaris?source=both&limit=50&offset=0",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "inventaris"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "koperasi",
+                "{{koperasi_ref}}",
+                "inventaris"
+              ],
               "query": [
-                { "key": "source", "value": "both" },
-                { "key": "limit", "value": "50" },
-                { "key": "offset", "value": "0" }
+                {
+                  "key": "source",
+                  "value": "both"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
               ]
             }
           }
@@ -331,12 +797,30 @@
             "method": "GET",
             "url": {
               "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/simpanan?limit=50&offset=0",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "simpanan"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "koperasi",
+                "{{koperasi_ref}}",
+                "simpanan"
+              ],
               "query": [
-                { "key": "limit", "value": "50" },
-                { "key": "offset", "value": "0" },
-                { "key": "anggota_ref", "value": "{{anggota_ref}}", "disabled": true }
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "anggota_ref",
+                  "value": "{{anggota_ref}}",
+                  "disabled": true
+                }
               ]
             }
           }
@@ -354,6 +838,274 @@
             "method": "GET",
             "url": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/transaksi/{{transaksi_sample_id}}"
           }
+        },
+        {
+          "name": "Get Penjualan Harian (hari ini / fallback)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/penjualan-harian"
+          },
+          "response": [
+            {
+              "name": "200 OK — hari ini kosong, fallback ke transaksi terakhir (is_fallback=true)",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/penjualan-harian",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "koperasi",
+                    "{{transaksi_koperasi_ref}}",
+                    "penjualan-harian"
+                  ],
+                  "query": []
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"koperasi_ref\": \"KOP-04C0408A56B9\",\n  \"tanggal_diminta\": \"2026-06-25\",\n  \"tanggal_data\": \"2026-06-20\",\n  \"is_fallback\": true,\n  \"ringkasan\": {\n    \"jumlah_transaksi\": 3,\n    \"total_penjualan\": 1350000.0,\n    \"total_item_terjual\": 75.0\n  },\n  \"produk_terjual\": [\n    {\n      \"produk_sample_id\": \"PROD-522F8DF96926\",\n      \"nama_produk\": \"GAS LPG 3KG\",\n      \"jumlah_terjual\": 75.0,\n      \"total_nilai\": 1350000.0\n    }\n  ],\n  \"transaksi\": [\n    {\n      \"transaksi_sample_id\": \"TRX-7365ED137AEB\",\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_pelanggan\": \"Pelanggan-2A9412AB6D\",\n      \"tanggal_dibuat\": \"2026-06-20T19:41:36\",\n      \"total_pembayaran\": 450000.0,\n      \"status_transaksi\": \"Paid\",\n      \"metode_pembayaran\": \"Cash\",\n      \"dibuat_pada\": \"2026-06-20T19:41:36\",\n      \"diperbarui_pada\": \"2026-06-20T19:41:36\"\n    },\n    {\n      \"transaksi_sample_id\": \"TRX-8E562ED96BC7\",\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_pelanggan\": \"Pelanggan-AC1F8E55E0\",\n      \"tanggal_dibuat\": \"2026-06-20T19:42:19\",\n      \"total_pembayaran\": 450000.0,\n      \"status_transaksi\": \"Paid\",\n      \"metode_pembayaran\": \"Cash\",\n      \"dibuat_pada\": \"2026-06-20T19:42:19\",\n      \"diperbarui_pada\": \"2026-06-20T19:42:19\"\n    },\n    {\n      \"transaksi_sample_id\": \"TRX-57FFFDAC321C\",\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_pelanggan\": \"Pelanggan-03186456F1\",\n      \"tanggal_dibuat\": \"2026-06-20T19:42:58\",\n      \"total_pembayaran\": 450000.0,\n      \"status_transaksi\": \"Paid\",\n      \"metode_pembayaran\": \"Cash\",\n      \"dibuat_pada\": \"2026-06-20T19:42:58\",\n      \"diperbarui_pada\": \"2026-06-20T19:42:58\"\n    }\n  ],\n  \"riwayat_harian\": [\n    {\n      \"tanggal\": \"2026-06-20\",\n      \"jumlah_transaksi\": 3,\n      \"total_penjualan\": 1350000.0\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Penjualan Harian (tanggal tertentu)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/penjualan-harian?tanggal=2025-01-15&riwayat_days=7"
+          },
+          "response": [
+            {
+              "name": "200 OK — ada penjualan di tanggal itu (is_fallback=false)",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/penjualan-harian?tanggal=2026-06-20&riwayat_days=7",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "koperasi",
+                    "{{transaksi_koperasi_ref}}",
+                    "penjualan-harian"
+                  ],
+                  "query": [
+                    {
+                      "key": "tanggal",
+                      "value": "2026-06-20"
+                    },
+                    {
+                      "key": "riwayat_days",
+                      "value": "7"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"koperasi_ref\": \"KOP-04C0408A56B9\",\n  \"tanggal_diminta\": \"2026-06-20\",\n  \"tanggal_data\": \"2026-06-20\",\n  \"is_fallback\": false,\n  \"ringkasan\": {\n    \"jumlah_transaksi\": 3,\n    \"total_penjualan\": 1350000.0,\n    \"total_item_terjual\": 75.0\n  },\n  \"produk_terjual\": [\n    {\n      \"produk_sample_id\": \"PROD-522F8DF96926\",\n      \"nama_produk\": \"GAS LPG 3KG\",\n      \"jumlah_terjual\": 75.0,\n      \"total_nilai\": 1350000.0\n    }\n  ],\n  \"transaksi\": [\n    {\n      \"transaksi_sample_id\": \"TRX-7365ED137AEB\",\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_pelanggan\": \"Pelanggan-2A9412AB6D\",\n      \"tanggal_dibuat\": \"2026-06-20T19:41:36\",\n      \"total_pembayaran\": 450000.0,\n      \"status_transaksi\": \"Paid\",\n      \"metode_pembayaran\": \"Cash\",\n      \"dibuat_pada\": \"2026-06-20T19:41:36\",\n      \"diperbarui_pada\": \"2026-06-20T19:41:36\"\n    },\n    {\n      \"transaksi_sample_id\": \"TRX-8E562ED96BC7\",\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_pelanggan\": \"Pelanggan-AC1F8E55E0\",\n      \"tanggal_dibuat\": \"2026-06-20T19:42:19\",\n      \"total_pembayaran\": 450000.0,\n      \"status_transaksi\": \"Paid\",\n      \"metode_pembayaran\": \"Cash\",\n      \"dibuat_pada\": \"2026-06-20T19:42:19\",\n      \"diperbarui_pada\": \"2026-06-20T19:42:19\"\n    },\n    {\n      \"transaksi_sample_id\": \"TRX-57FFFDAC321C\",\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_pelanggan\": \"Pelanggan-03186456F1\",\n      \"tanggal_dibuat\": \"2026-06-20T19:42:58\",\n      \"total_pembayaran\": 450000.0,\n      \"status_transaksi\": \"Paid\",\n      \"metode_pembayaran\": \"Cash\",\n      \"dibuat_pada\": \"2026-06-20T19:42:58\",\n      \"diperbarui_pada\": \"2026-06-20T19:42:58\"\n    }\n  ],\n  \"riwayat_harian\": [\n    {\n      \"tanggal\": \"2026-06-20\",\n      \"jumlah_transaksi\": 3,\n      \"total_penjualan\": 1350000.0\n    }\n  ]\n}"
+            },
+            {
+              "name": "200 OK — tanggal diminta kosong, fallback (is_fallback=true)",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/penjualan-harian?tanggal=2026-06-25&riwayat_days=14",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "koperasi",
+                    "{{transaksi_koperasi_ref}}",
+                    "penjualan-harian"
+                  ],
+                  "query": [
+                    {
+                      "key": "tanggal",
+                      "value": "2026-06-25"
+                    },
+                    {
+                      "key": "riwayat_days",
+                      "value": "14"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"koperasi_ref\": \"KOP-04C0408A56B9\",\n  \"tanggal_diminta\": \"2026-06-25\",\n  \"tanggal_data\": \"2026-06-20\",\n  \"is_fallback\": true,\n  \"ringkasan\": {\n    \"jumlah_transaksi\": 3,\n    \"total_penjualan\": 1350000.0,\n    \"total_item_terjual\": 75.0\n  },\n  \"produk_terjual\": [\n    {\n      \"produk_sample_id\": \"PROD-522F8DF96926\",\n      \"nama_produk\": \"GAS LPG 3KG\",\n      \"jumlah_terjual\": 75.0,\n      \"total_nilai\": 1350000.0\n    }\n  ],\n  \"transaksi\": [\n    {\n      \"transaksi_sample_id\": \"TRX-7365ED137AEB\",\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_pelanggan\": \"Pelanggan-2A9412AB6D\",\n      \"tanggal_dibuat\": \"2026-06-20T19:41:36\",\n      \"total_pembayaran\": 450000.0,\n      \"status_transaksi\": \"Paid\",\n      \"metode_pembayaran\": \"Cash\",\n      \"dibuat_pada\": \"2026-06-20T19:41:36\",\n      \"diperbarui_pada\": \"2026-06-20T19:41:36\"\n    },\n    {\n      \"transaksi_sample_id\": \"TRX-8E562ED96BC7\",\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_pelanggan\": \"Pelanggan-AC1F8E55E0\",\n      \"tanggal_dibuat\": \"2026-06-20T19:42:19\",\n      \"total_pembayaran\": 450000.0,\n      \"status_transaksi\": \"Paid\",\n      \"metode_pembayaran\": \"Cash\",\n      \"dibuat_pada\": \"2026-06-20T19:42:19\",\n      \"diperbarui_pada\": \"2026-06-20T19:42:19\"\n    },\n    {\n      \"transaksi_sample_id\": \"TRX-57FFFDAC321C\",\n      \"koperasi_ref\": \"KOP-04C0408A56B9\",\n      \"nama_pelanggan\": \"Pelanggan-03186456F1\",\n      \"tanggal_dibuat\": \"2026-06-20T19:42:58\",\n      \"total_pembayaran\": 450000.0,\n      \"status_transaksi\": \"Paid\",\n      \"metode_pembayaran\": \"Cash\",\n      \"dibuat_pada\": \"2026-06-20T19:42:58\",\n      \"diperbarui_pada\": \"2026-06-20T19:42:58\"\n    }\n  ],\n  \"riwayat_harian\": [\n    {\n      \"tanggal\": \"2026-06-20\",\n      \"jumlah_transaksi\": 3,\n      \"total_penjualan\": 1350000.0\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tanya Koperasi (AI / Gemini)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pertanyaan\": \"Produk apa yang paling laris di koperasi ini dan berapa total penjualannya?\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/tanya"
+          },
+          "response": [
+            {
+              "name": "200 OK — jawaban AI berdasarkan data koperasi",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pertanyaan\": \"Produk apa yang paling laris di koperasi ini dan berapa total penjualannya?\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/tanya",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "koperasi",
+                    "{{transaksi_koperasi_ref}}",
+                    "tanya"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"koperasi_ref\": \"KOP-04C0408A56B9\",\n  \"nama_koperasi\": \"KOPERASI KELURAHAN MERAH PUTIH LESTARI TELUK WETAN BANGETAYU\",\n  \"pertanyaan\": \"Produk apa yang paling laris di koperasi ini dan berapa total penjualannya?\",\n  \"jawaban\": \"Produk paling laris di koperasi ini adalah GAS LPG 3KG dengan total 75 unit terjual senilai Rp 1.350.000.\",\n  \"confidence\": 0.95,\n  \"sumber_data\": [\n    \"produk_terlaris\",\n    \"penjualan\"\n  ],\n  \"model\": \"gemini-3-flash-preview\"\n}"
+            },
+            {
+              "name": "404 — koperasi tidak ditemukan",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pertanyaan\": \"Produk apa yang paling laris di koperasi ini dan berapa total penjualannya?\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/tanya",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "koperasi",
+                    "{{transaksi_koperasi_ref}}",
+                    "tanya"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Koperasi tidak ditemukan\"\n}"
+            },
+            {
+              "name": "502 — kuota Gemini habis",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pertanyaan\": \"Produk apa yang paling laris di koperasi ini dan berapa total penjualannya?\"\n}"
+                },
+                "url": {
+                  "raw": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/tanya",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "koperasi",
+                    "{{transaksi_koperasi_ref}}",
+                    "tanya"
+                  ]
+                }
+              },
+              "status": "Bad Gateway",
+              "code": 502,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Kuota Gemini habis, coba lagi nanti atau ganti GEMINI_API_KEY\"\n}"
+            }
+          ]
         },
         {
           "name": "List Wilayah",
@@ -387,12 +1139,29 @@
             "method": "GET",
             "url": {
               "raw": "{{base_url}}/api/v1/referensi/komoditas?limit=50&offset=0",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "referensi", "komoditas"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "referensi",
+                "komoditas"
+              ],
               "query": [
-                { "key": "limit", "value": "50" },
-                { "key": "offset", "value": "0" },
-                { "key": "kode_wilayah", "value": "11.03.04.2026", "disabled": true }
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "kode_wilayah",
+                  "value": "11.03.04.2026",
+                  "disabled": true
+                }
               ]
             }
           }
@@ -403,12 +1172,29 @@
             "method": "GET",
             "url": {
               "raw": "{{base_url}}/api/v1/referensi/wilayah?limit=50&offset=0",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "referensi", "wilayah"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "referensi",
+                "wilayah"
+              ],
               "query": [
-                { "key": "limit", "value": "50" },
-                { "key": "offset", "value": "0" },
-                { "key": "kode_wilayah", "value": "11.03.04.2026", "disabled": true }
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "kode_wilayah",
+                  "value": "11.03.04.2026",
+                  "disabled": true
+                }
               ]
             }
           }
@@ -419,12 +1205,29 @@
             "method": "GET",
             "url": {
               "raw": "{{base_url}}/api/v1/referensi/profil-desa?limit=50&offset=0",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "referensi", "profil-desa"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "referensi",
+                "profil-desa"
+              ],
               "query": [
-                { "key": "limit", "value": "50" },
-                { "key": "offset", "value": "0" },
-                { "key": "kode_wilayah", "value": "11.03.04.2026", "disabled": true }
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "kode_wilayah",
+                  "value": "11.03.04.2026",
+                  "disabled": true
+                }
               ]
             }
           }
@@ -442,7 +1245,11 @@
             "body": {
               "mode": "formdata",
               "formdata": [
-                { "key": "text", "value": "setor 200 butir telur hari ini", "type": "text" }
+                {
+                  "key": "text",
+                  "value": "setor 200 butir telur hari ini",
+                  "type": "text"
+                }
               ]
             },
             "url": "{{base_url}}/api/v1/setoran/voice"
@@ -455,10 +1262,26 @@
             "body": {
               "mode": "formdata",
               "formdata": [
-                { "key": "image", "type": "file", "src": [] },
-                { "key": "komoditas", "value": "telur", "type": "text" },
-                { "key": "jumlah_klaim", "value": "200", "type": "text" },
-                { "key": "satuan", "value": "butir", "type": "text" }
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "komoditas",
+                  "value": "telur",
+                  "type": "text"
+                },
+                {
+                  "key": "jumlah_klaim",
+                  "value": "200",
+                  "type": "text"
+                },
+                {
+                  "key": "satuan",
+                  "value": "butir",
+                  "type": "text"
+                }
               ]
             },
             "url": "{{base_url}}/api/v1/setoran/verify"
@@ -468,7 +1291,12 @@
           "name": "Setoran Submit",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"parsed\": {\n    \"komoditas\": \"telur\",\n    \"jumlah\": 200,\n    \"satuan\": \"butir\",\n    \"intent\": \"setoran\",\n    \"confidence\": 0.92,\n    \"transcript\": \"setor 200 butir telur hari ini\"\n  },\n  \"verification\": {\n    \"visual_count\": 195,\n    \"status\": \"match\",\n    \"confidence\": 0.88,\n    \"notes\": \"Terlihat sekitar 195 butir telur\"\n  }\n}"
@@ -480,15 +1308,50 @@
     }
   ],
   "variable": [
-    { "key": "base_url", "value": "http://localhost:8000" },
-    { "key": "access_token", "value": "" },
-    { "key": "koperasi_ref", "value": "KOP-78408FE6FFA4" },
-    { "key": "anggota_ref", "value": "AGT-B73C67C627F6" },
-    { "key": "login_nik", "value": "3201010101010001" },
-    { "key": "login_password", "value": "rahasia123" },
-    { "key": "signup_nik", "value": "3201010101010099" },
-    { "key": "signup_password", "value": "rahasia123" },
-    { "key": "transaksi_koperasi_ref", "value": "KOP-F8A0C206EB72" },
-    { "key": "transaksi_sample_id", "value": "TRX-472D0E4DEF92" }
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "koperasi_ref",
+      "value": "KOP-78408FE6FFA4"
+    },
+    {
+      "key": "anggota_ref",
+      "value": "AGT-B73C67C627F6"
+    },
+    {
+      "key": "login_nik",
+      "value": "3201010101010001"
+    },
+    {
+      "key": "login_password",
+      "value": "rahasia123"
+    },
+    {
+      "key": "signup_nik",
+      "value": "3201010101010099"
+    },
+    {
+      "key": "signup_password",
+      "value": "rahasia123"
+    },
+    {
+      "key": "transaksi_koperasi_ref",
+      "value": "KOP-F8A0C206EB72"
+    },
+    {
+      "key": "transaksi_sample_id",
+      "value": "TRX-472D0E4DEF92"
+    },
+    {
+      "key": "sd_koperasi_ref",
+      "value": "KOP-EBCC54C88306",
+      "description": "Koperasi dengan data surplus untuk contoh supply-demand"
+    }
   ]
 }

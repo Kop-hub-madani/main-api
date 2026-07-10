@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class _BaseRow(BaseModel):
@@ -383,6 +383,35 @@ class KoperasiWilayah(_BaseRow):
     diperbarui_pada: datetime | None = None
 
 
+class ProdukSupplyDemand(_BaseRow):
+    produk_sample_id: str | None = None
+    nama_produk: str | None = None
+    unit: str | None = None
+    stok: float = 0
+    total_masuk: float = 0
+    total_keluar: float = 0
+    surplus: float = 0
+    status: Literal["surplus", "defisit", "seimbang"] = "seimbang"
+    is_komoditas_desa: bool = False
+    nilai_potensi_desa: float | None = None
+
+
+class SupplyDemandSummary(_BaseRow):
+    wilayah: list[KoperasiWilayah] = []
+    total_produk: int = 0
+    top_surplus: list[ProdukSupplyDemand] = []
+    top_demand: list[ProdukSupplyDemand] = []
+    komoditas_desa: list[ReferensiKomoditasDesa] = []
+
+
+class ProfilKoperasiPublic(ProfilKoperasi):
+    supply_demand: SupplyDemandSummary | None = None
+
+
+class SupplyDemandKoperasi(SupplyDemandSummary):
+    koperasi: ProfilKoperasi
+
+
 class AnggotaDetail(AnggotaKoperasi):
     simpanan: list[SimpananAnggota] | None = None
     wilayah: ReferensiWilayah | None = None
@@ -390,3 +419,47 @@ class AnggotaDetail(AnggotaKoperasi):
 
 class TransaksiDetail(TransaksiPenjualan):
     barang_keluar: list[BarangKeluarProduk] = []
+
+
+class ProdukTerjualHarian(_BaseRow):
+    produk_sample_id: str | None = None
+    nama_produk: str | None = None
+    jumlah_terjual: float = 0
+    total_nilai: float = 0
+
+
+class RingkasanPenjualanHarian(_BaseRow):
+    jumlah_transaksi: int = 0
+    total_penjualan: float = 0
+    total_item_terjual: float = 0
+
+
+class PenjualanHarianRiwayat(_BaseRow):
+    tanggal: date
+    jumlah_transaksi: int = 0
+    total_penjualan: float = 0
+
+
+class TanyaKoperasiRequest(BaseModel):
+    pertanyaan: str = Field(min_length=3, max_length=2000)
+
+
+class TanyaKoperasiResponse(_BaseRow):
+    koperasi_ref: str
+    nama_koperasi: str | None = None
+    pertanyaan: str
+    jawaban: str
+    confidence: float | None = None
+    sumber_data: list[str] = []
+    model: str | None = None
+
+
+class PenjualanHarian(_BaseRow):
+    koperasi_ref: str
+    tanggal_diminta: date
+    tanggal_data: date | None = None
+    is_fallback: bool = False
+    ringkasan: RingkasanPenjualanHarian
+    produk_terjual: list[ProdukTerjualHarian] = []
+    transaksi: list[TransaksiPenjualan] = []
+    riwayat_harian: list[PenjualanHarianRiwayat] = []
