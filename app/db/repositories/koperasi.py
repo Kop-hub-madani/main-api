@@ -55,16 +55,20 @@ class KoperasiRepository:
         self,
         *,
         q: str | None = None,
+        only_approved: bool = False,
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
         table = table_name("profil_koperasi", shared=True)
+        conditions: list[str] = []
+        params: dict[str, Any] = {}
         if q:
-            where = "nama_koperasi ILIKE :q"
-            params: dict[str, Any] = {"q": f"%{q}%"}
-        else:
-            where = "TRUE"
-            params = {}
+            conditions.append("nama_koperasi ILIKE :q")
+            params["q"] = f"%{q}%"
+        if only_approved:
+            conditions.append("status_registrasi = :status_registrasi")
+            params["status_registrasi"] = "Approved"
+        where = " AND ".join(conditions) if conditions else "TRUE"
         return await self._list_rows(
             table,
             where=where,
