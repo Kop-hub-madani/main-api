@@ -1,0 +1,18 @@
+{
+  "anggota_ref": "ANG-EXAMPLE123",
+  "koperasi_ref": "KOP-539EF09CDAAD",
+  "parsed": {
+    "komoditas": "telur",
+    "jumlah": 200,
+    "satuan": "butir",
+    "intent": "setoran",
+    "confidence": 0.92,
+    "transcript": "setor 200 butir telur hari ini"
+  },
+  "verification": {
+    "visual_count": 195,
+    "status": "match",
+    "confidence": 0.88,
+    "notes": "Terlihat sekitar 195 butir telur pada tray"
+  }
+}
