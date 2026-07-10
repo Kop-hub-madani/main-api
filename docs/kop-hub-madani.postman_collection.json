@@ -1,60 +1,402 @@
 {
   "info": {
     "name": "Kop-Hub Madani API",
+    "description": "Health, setoran (NLP/ComVis), koperasi read APIs, and referensi lookups for the hackathon shared database.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
       "name": "Health",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/health"
-      }
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health"
+          }
+        }
+      ]
     },
     {
-      "name": "Setoran Voice (text fallback)",
-      "request": {
-        "method": "POST",
-        "header": [],
-        "body": {
-          "mode": "formdata",
-          "formdata": [
-            { "key": "anggota_ref", "value": "ANG-EXAMPLE123", "type": "text" },
-            { "key": "koperasi_ref", "value": "KOP-539EF09CDAAD", "type": "text" },
-            { "key": "text", "value": "setor 200 butir telur hari ini", "type": "text" }
-          ]
+      "name": "Setoran",
+      "item": [
+        {
+          "name": "Setoran Voice (text fallback)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "anggota_ref", "value": "{{anggota_ref}}", "type": "text" },
+                { "key": "koperasi_ref", "value": "{{koperasi_ref}}", "type": "text" },
+                { "key": "text", "value": "setor 200 butir telur hari ini", "type": "text" }
+              ]
+            },
+            "url": "{{base_url}}/api/v1/setoran/voice"
+          }
         },
-        "url": "{{base_url}}/api/v1/setoran/voice"
-      }
+        {
+          "name": "Setoran Verify",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "image", "type": "file", "src": [] },
+                { "key": "komoditas", "value": "telur", "type": "text" },
+                { "key": "jumlah_klaim", "value": "200", "type": "text" },
+                { "key": "satuan", "value": "butir", "type": "text" }
+              ]
+            },
+            "url": "{{base_url}}/api/v1/setoran/verify"
+          }
+        },
+        {
+          "name": "Setoran Submit",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"anggota_ref\": \"{{anggota_ref}}\",\n  \"koperasi_ref\": \"{{koperasi_ref}}\",\n  \"parsed\": {\n    \"komoditas\": \"telur\",\n    \"jumlah\": 200,\n    \"satuan\": \"butir\",\n    \"intent\": \"setoran\",\n    \"confidence\": 0.92,\n    \"transcript\": \"setor 200 butir telur hari ini\"\n  },\n  \"verification\": {\n    \"visual_count\": 195,\n    \"status\": \"match\",\n    \"confidence\": 0.88,\n    \"notes\": \"Terlihat sekitar 195 butir telur\"\n  }\n}"
+            },
+            "url": "{{base_url}}/api/v1/setoran/submit"
+          }
+        }
+      ]
     },
     {
-      "name": "Setoran Verify",
-      "request": {
-        "method": "POST",
-        "body": {
-          "mode": "formdata",
-          "formdata": [
-            { "key": "image", "type": "file", "src": [] },
-            { "key": "komoditas", "value": "telur", "type": "text" },
-            { "key": "jumlah_klaim", "value": "200", "type": "text" },
-            { "key": "satuan", "value": "butir", "type": "text" }
-          ]
+      "name": "Koperasi Read",
+      "item": [
+        {
+          "name": "List Koperasi",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/koperasi?limit=50&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "koperasi"],
+              "query": [
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" },
+                { "key": "q", "value": "MERAH PUTIH", "disabled": true }
+              ]
+            }
+          }
         },
-        "url": "{{base_url}}/api/v1/setoran/verify"
-      }
+        {
+          "name": "Get Koperasi Detail",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}"
+          }
+        },
+        {
+          "name": "List Akun Bank",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/akun-bank?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Anggota",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/anggota?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "Get Anggota Detail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/anggota/{{anggota_ref}}?include=simpanan,wilayah",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "anggota", "{{anggota_ref}}"],
+              "query": [{ "key": "include", "value": "simpanan,wilayah" }]
+            }
+          }
+        },
+        {
+          "name": "List Aset",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/aset?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Barang Keluar",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/barang-keluar?limit=50&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "barang-keluar"],
+              "query": [
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" },
+                { "key": "transaksi_sample_id", "value": "{{transaksi_sample_id}}", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Barang Masuk (both)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/barang-masuk?source=both&limit=50&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "barang-masuk"],
+              "query": [
+                { "key": "source", "value": "both" },
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Barang Masuk (shared)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/barang-masuk?source=shared&limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Barang Masuk (team)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/barang-masuk?source=team&limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Dokumen",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/dokumen?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Gerai",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/gerai?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Inventaris (both)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/inventaris?source=both&limit=50&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "inventaris"],
+              "query": [
+                { "key": "source", "value": "both" },
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Inventaris (shared)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/inventaris?source=shared&limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Inventaris (team)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/inventaris?source=team&limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Karyawan",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/karyawan?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List KBLI",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/kbli?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Modal",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/modal?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Pengajuan Domain",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/pengajuan-domain?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Pengajuan Kemitraan",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/pengajuan-kemitraan?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Pengajuan Pembiayaan",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/pengajuan-pembiayaan?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Pengajuan Rekening Bank",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/pengajuan-rekening-bank?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Pengurus",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/pengurus?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Produk",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/produk?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List RAT",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/rat?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Simpanan",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/simpanan?limit=50&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "koperasi", "{{koperasi_ref}}", "simpanan"],
+              "query": [
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" },
+                { "key": "anggota_ref", "value": "{{anggota_ref}}", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Transaksi",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/transaksi?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "Get Transaksi Detail",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{transaksi_koperasi_ref}}/transaksi/{{transaksi_sample_id}}"
+          }
+        },
+        {
+          "name": "List Wilayah",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/koperasi/{{koperasi_ref}}/wilayah?limit=50&offset=0"
+          }
+        }
+      ]
     },
     {
-      "name": "Setoran Submit",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"anggota_ref\": \"ANG-EXAMPLE123\",\n  \"koperasi_ref\": \"KOP-539EF09CDAAD\",\n  \"parsed\": {\n    \"komoditas\": \"telur\",\n    \"jumlah\": 200,\n    \"satuan\": \"butir\",\n    \"intent\": \"setoran\",\n    \"confidence\": 0.92,\n    \"transcript\": \"setor 200 butir telur hari ini\"\n  },\n  \"verification\": {\n    \"visual_count\": 195,\n    \"status\": \"match\",\n    \"confidence\": 0.88,\n    \"notes\": \"Terlihat sekitar 195 butir telur\"\n  }\n}"
+      "name": "Referensi",
+      "item": [
+        {
+          "name": "List Referensi Dokumen",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/referensi/dokumen?limit=50&offset=0"
+          }
         },
-        "url": "{{base_url}}/api/v1/setoran/submit"
-      }
+        {
+          "name": "List Referensi Gerai",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/referensi/gerai?limit=50&offset=0"
+          }
+        },
+        {
+          "name": "List Referensi Komoditas",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/referensi/komoditas?limit=50&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "referensi", "komoditas"],
+              "query": [
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" },
+                { "key": "kode_wilayah", "value": "11.03.04.2026", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Referensi Wilayah",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/referensi/wilayah?limit=50&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "referensi", "wilayah"],
+              "query": [
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" },
+                { "key": "kode_wilayah", "value": "11.03.04.2026", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Referensi Profil Desa",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/referensi/profil-desa?limit=50&offset=0",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "referensi", "profil-desa"],
+              "query": [
+                { "key": "limit", "value": "50" },
+                { "key": "offset", "value": "0" },
+                { "key": "kode_wilayah", "value": "11.03.04.2026", "disabled": true }
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
-  "variable": [{ "key": "base_url", "value": "http://localhost:8000" }]
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "koperasi_ref", "value": "KOP-78408FE6FFA4" },
+    { "key": "anggota_ref", "value": "AGT-B73C67C627F6" },
+    { "key": "transaksi_koperasi_ref", "value": "KOP-F8A0C206EB72" },
+    { "key": "transaksi_sample_id", "value": "TRX-472D0E4DEF92" }
+  ]
 }
