@@ -232,9 +232,38 @@ curl -X POST http://localhost:8000/api/v1/setoran/submit \
   "barang_masuk_ref": "BM-A1B2C3D4E5F6",
   "verification_status": "match",
   "inventaris_stok": 550.0,
-  "db_status": "Approved",
-  "message": "Setoran berhasil dikirim ke koperasi"
+  "db_status": "Pending Review",
+  "message": "Setoran menunggu verifikasi admin koperasi"
 }
+```
+
+`inventaris_stok` reflects current stock (unchanged until admin approves).
+
+## 4. Admin verify setoran (operator)
+
+Operator must login with NIK matching `pengurus_koperasi` or `karyawan_koperasi` for the same `koperasi_ref`.
+
+**List pending:**
+
+```bash
+curl http://localhost:8000/api/v1/koperasi/KOP-XXXX/setoran/pending \
+  -H "Authorization: Bearer <operator_token>"
+```
+
+**Approve:**
+
+```bash
+curl -X POST http://localhost:8000/api/v1/koperasi/KOP-XXXX/setoran/BM-XXXX/approve \
+  -H "Authorization: Bearer <operator_token>"
+```
+
+**Reject:**
+
+```bash
+curl -X POST http://localhost:8000/api/v1/koperasi/KOP-XXXX/setoran/BM-XXXX/reject \
+  -H "Authorization: Bearer <operator_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"alasan": "Foto tidak jelas"}'
 ```
 
 ## Flutter notes
@@ -244,7 +273,7 @@ curl -X POST http://localhost:8000/api/v1/setoran/submit \
 - `anggota_ref` and `koperasi_ref` are taken from the JWT for setoran — do not send them on setoran calls.
 - Use `multipart/form-data` for voice and verify endpoints.
 - Keep voice/verify/submit as separate calls so each step can retry on poor connectivity.
-- Show green checkmark after successful submit; `pending_review` still succeeds but admin must approve.
+- Show success after submit with message that admin must verify; `db_status` is always `Pending Review`.
 - On `mismatch` (422 on submit), prompt user to re-record voice or re-capture photo.
 - On 403 from setoran, show message that membership is pending admin approval.
 

@@ -53,6 +53,8 @@ class AuthRepository:
         self._anggota_shared = table_name("anggota_koperasi", shared=True)
         self._anggota_team = table_name("anggota_koperasi", shared=False)
         self._pengguna = table_name("pengguna_app", shared=False)
+        self._pengurus = table_name("pengurus_koperasi", shared=True)
+        self._karyawan = table_name("karyawan_koperasi", shared=True)
 
     async def get_koperasi(self, koperasi_ref: str) -> dict[str, Any] | None:
         result = await self.session.execute(
@@ -286,6 +288,23 @@ class AuthRepository:
 
     def check_password(self, plain_password: str, pengguna: PenggunaRecord) -> bool:
         return verify_password(plain_password, pengguna.password_hash)
+
+    async def is_koperasi_operator(self, nik: str, koperasi_ref: str) -> bool:
+        for table in (self._pengurus, self._karyawan):
+            result = await self.session.execute(
+                text(
+                    f"""
+                    SELECT nik
+                    FROM {table}
+                    WHERE koperasi_ref = :koperasi_ref
+                    """
+                ),
+                {"koperasi_ref": koperasi_ref},
+            )
+            for row in result.mappings().all():
+                if _nik_matches(row["nik"], nik):
+                    return True
+        return False
 
     async def commit(self) -> None:
         await self.session.commit()

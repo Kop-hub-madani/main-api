@@ -111,9 +111,15 @@ async def submit_deposit(
     catalog = CatalogService()
 
     try:
+        koperasi = await repo.get_koperasi(user.koperasi_ref)
         anggota = await repo.get_anggota(user.anggota_ref, user.koperasi_ref)
     except (SQLAlchemyError, OSError) as exc:
         raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+
+    if not koperasi:
+        raise HTTPException(status_code=404, detail="Koperasi tidak ditemukan")
+    if koperasi.status_registrasi != "Approved":
+        raise HTTPException(status_code=422, detail="Koperasi belum disetujui (status registrasi)")
     if not anggota:
         raise HTTPException(status_code=404, detail="Anggota tidak ditemukan untuk koperasi ini")
 
@@ -141,28 +147,30 @@ async def submit_deposit(
             detail=f"Produk '{komoditas}' tidak ditemukan untuk koperasi {user.koperasi_ref}",
         )
 
-    db_status = "Approved" if body.verification.status == VerificationStatus.MATCH else "Pending Review"
     keterangan = {
         "anggota_ref": user.anggota_ref,
+        "anggota_nama": anggota.nama,
+        "koperasi_ref": user.koperasi_ref,
+        "koperasi_nama": koperasi.nama_koperasi,
+        "produk_sample_id": produk.produk_sample_id,
+        "ai_verification_status": body.verification.status.value,
         "transcript": body.parsed.transcript,
         "komoditas": komoditas,
         "jumlah_klaim": body.parsed.jumlah,
         "satuan": body.parsed.satuan,
         "visual_count": body.verification.visual_count,
-        "verification_status": body.verification.status.value,
         "nlp_confidence": body.parsed.confidence,
         "cv_confidence": body.verification.confidence,
         "gemini_notes": body.verification.notes,
     }
 
     try:
-        result = await repo.submit_setoran(
+        result = await repo.create_pending_setoran(
             koperasi_ref=user.koperasi_ref,
             anggota_ref=user.anggota_ref,
             produk_sample_id=produk.produk_sample_id,
             nama_produk=produk.nama_produk or komoditas,
             jumlah_masuk=body.parsed.jumlah,
-            status=db_status,
             keterangan=keterangan,
         )
     except (SQLAlchemyError, OSError, ValueError) as exc:
@@ -172,6 +180,5 @@ async def submit_deposit(
         barang_masuk_ref=result["barang_masuk_ref"],
         verification_status=body.verification.status,
         inventaris_stok=result["inventaris_stok"],
-        db_status=db_status,
-        message="Setoran berhasil dikirim ke koperasi",
+        db_status="Pending Review",
     )

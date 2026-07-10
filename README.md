@@ -66,7 +66,7 @@ flowchart TB
 |-------|----------|
 | **NLP** | Farmer speaks → audio transcribed → structured JSON (`komoditas`, `jumlah`, `satuan`) |
 | **ComVis** | Farmer photographs commodity → visual count vs voice claim → `match` / `mismatch` / `pending_review` |
-| **Submit** | Approved deposit written to team-prefixed inventory tables |
+| **Submit** | Pending deposit written to team-prefixed `barang_masuk_produk`; inventaris updated only after admin approve |
 
 ---
 
@@ -97,9 +97,12 @@ sequenceDiagram
     alt status is match or pending_review
         Farmer->>Mobile: Tap Kirim Koperasi
         Mobile->>API: POST /api/v1/setoran/submit
-        API->>DB: INSERT barang_masuk + UPDATE inventaris
+        API->>DB: INSERT barang_masuk (Pending Review)
         API-->>Mobile: Success + barang_masuk_ref
-        Mobile-->>Farmer: Green checkmark
+        Mobile-->>Farmer: Menunggu verifikasi admin
+
+        Note over API,DB: Admin approves via API
+        API->>DB: UPDATE status Approved + increment inventaris
     else status is mismatch
         Mobile-->>Farmer: Prompt re-record or re-capture
     end
@@ -113,16 +116,18 @@ flowchart TD
     Gemini --> Quality{Image readable?}
     Quality -->|unreadable or low confidence| Pending[pending_review]
     Quality -->|OK| Compare{abs visual - claim / claim <= 10%?}
-    Compare -->|yes| Match[match → Approved]
+    Compare -->|yes| Match[match]
     Compare -->|no, image OK| Mismatch[mismatch → rejected 422]
     Compare -->|poor image| Pending
+    Match --> SubmitPending[submit → Pending Review]
+    Pending --> SubmitPending
 ```
 
-| Status | Meaning | DB `status` | Mobile UX |
-|--------|---------|-------------|-----------|
-| `match` | Visual count within 10% of claim | `Approved` | Allow submit → green checkmark |
-| `pending_review` | Low confidence / unclear image | `Pending Review` | Allow submit → admin reviews later |
-| `mismatch` | Count differs too much | *(not saved)* | Block submit → retry voice/photo |
+| Status | Meaning | DB `status` on submit | After admin approve | Mobile UX |
+|--------|---------|----------------------|---------------------|-----------|
+| `match` | Visual count within 10% of claim | `Pending Review` | `Approved` + inventaris +stok | Allow submit → waiting admin |
+| `pending_review` | Low confidence / unclear image | `Pending Review` | `Approved` + inventaris +stok | Allow submit → waiting admin |
+| `mismatch` | Count differs too much | *(not saved)* | — | Block submit → retry voice/photo |
 
 ---
 
@@ -148,8 +153,8 @@ flowchart LR
     API -->|validate member| ANG
     API -->|resolve product ID| PROD
     API -->|fuzzy commodity match| KOM
-    API -->|insert deposit| BM
-    API -->|increment stok| INV
+    API -->|insert pending deposit| BM
+    API -->|increment stok on approve| INV
 ```
 
 AI audit trail is stored in `keterangan` (JSON) on each deposit row:
@@ -157,11 +162,16 @@ AI audit trail is stored in `keterangan` (JSON) on each deposit row:
 ```json
 {
   "anggota_ref": "ANG-...",
+  "anggota_nama": "...",
+  "koperasi_ref": "KOP-...",
+  "koperasi_nama": "...",
+  "produk_sample_id": "PROD-...",
+  "ai_verification_status": "match",
   "transcript": "setor 200 butir telur hari ini",
   "komoditas": "telur",
   "jumlah_klaim": 200,
+  "satuan": "butir",
   "visual_count": 195,
-  "verification_status": "match",
   "nlp_confidence": 0.92,
   "cv_confidence": 0.88,
   "gemini_notes": "Terlihat sekitar 195 butir telur"
@@ -378,15 +388,25 @@ WHERE status = 'Pending Review'
 ORDER BY tanggal_masuk DESC;
 ```
 
-Parse `keterangan` JSON for AI audit fields (`transcript`, `visual_count`, `verification_status`, `gemini_notes`).
+Parse `keterangan` JSON for AI audit fields (`ai_verification_status`, `transcript`, `visual_count`, `gemini_notes`).
+
+### Admin API endpoints (main-api)
+
+Operator must be logged in with NIK matching `pengurus_koperasi` or `karyawan_koperasi` for the same `koperasi_ref`.
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/api/v1/koperasi/{koperasi_ref}/setoran/pending` | List pending deposits |
+| `POST` | `/api/v1/koperasi/{koperasi_ref}/setoran/{barang_masuk_ref}/approve` | Approve + update inventaris |
+| `POST` | `/api/v1/koperasi/{koperasi_ref}/setoran/{barang_masuk_ref}/reject` | Reject (optional `alasan`) |
 
 ### Status mapping
 
-| `keterangan.verification_status` | `status` column | Admin action |
-|----------------------------------|-----------------|--------------|
-| `match` | `Approved` | Already approved |
-| `pending_review` | `Pending Review` | Manual approve/reject |
-| `mismatch` | *(never saved)* | N/A |
+| `keterangan.ai_verification_status` | `status` on submit | After admin approve | After admin reject |
+|-------------------------------------|-------------------|---------------------|-------------------|
+| `match` | `Pending Review` | `Approved` + inventaris +stok | `Rejected` |
+| `pending_review` | `Pending Review` | `Approved` + inventaris +stok | `Rejected` |
+| `mismatch` | *(never saved)* | — | — |
 
 **Full coordination notes:** [docs/rei_coordination.md](docs/rei_coordination.md)
 
@@ -399,7 +419,10 @@ Parse `keterangan` JSON for AI audit fields (`transcript`, `visual_count`, `veri
 | `GET` | `/health` | — | `{ status, table_prefix }` |
 | `POST` | `/api/v1/setoran/voice` | `audio` + refs (or `text` fallback) | `transcript`, `parsed`, `confidence` |
 | `POST` | `/api/v1/setoran/verify` | `image` + `komoditas` + `jumlah_klaim` + `satuan` | `visual_count`, `status`, `confidence`, `notes` |
-| `POST` | `/api/v1/setoran/submit` | JSON: `parsed` + `verification` + refs | `barang_masuk_ref`, `inventaris_stok`, `db_status` |
+| `POST` | `/api/v1/setoran/submit` | JSON: `parsed` + `verification` | `barang_masuk_ref`, `inventaris_stok`, `db_status` |
+| `GET` | `/api/v1/koperasi/{koperasi_ref}/setoran/pending` | Bearer (operator) | Paginated pending deposits |
+| `POST` | `/api/v1/koperasi/{koperasi_ref}/setoran/{barang_masuk_ref}/approve` | Bearer (operator) | `barang_masuk_ref`, `inventaris_stok` |
+| `POST` | `/api/v1/koperasi/{koperasi_ref}/setoran/{barang_masuk_ref}/reject` | Bearer (operator), optional `alasan` | `barang_masuk_ref`, `db_status` |
 
 ### NLP output schema (`parsed`)
 
@@ -434,7 +457,8 @@ main-api/
 │   ├── config.py                  # .env settings
 │   ├── api/routes/
 │   │   ├── health.py              # GET /health
-│   │   └── setoran.py             # voice / verify / submit
+│   │   ├── setoran.py             # voice / verify / submit
+│   │   └── admin_setoran.py       # admin pending / approve / reject
 │   ├── schemas/setoran.py         # Pydantic request/response models
 │   ├── services/
 │   │   ├── gemini_client.py       # Gemini SDK wrapper

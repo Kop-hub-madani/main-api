@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import auth, health, koperasi, referensi, setoran
+from app.api.routes import admin_setoran, auth, health, koperasi, referensi, setoran
 from app.config import get_settings
 from app.db.session import engine
 
@@ -36,3 +36,4 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(koperasi.router, prefix="/api/v1")
 app.include_router(referensi.router, prefix="/api/v1")
 app.include_router(setoran.router, prefix="/api/v1")
+app.include_router(admin_setoran.router, prefix="/api/v1")
