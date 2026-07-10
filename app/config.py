@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.0-flash"
     gemini_vision_model: str = "gemini-2.0-flash"
+    # Key & model khusus endpoint tanya kopdes (AI); fallback ke gemini_api_key kalau kosong.
+    gemini_api_key_rei: str = ""
+    gemini_tanya_model: str = "gemini-3-flash-preview"
 
     verification_tolerance: float = 0.10
     min_confidence: float = 0.50

@@ -1023,7 +1023,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"koperasi_ref\": \"KOP-04C0408A56B9\",\n  \"nama_koperasi\": \"KOPERASI KELURAHAN MERAH PUTIH LESTARI TELUK WETAN BANGETAYU\",\n  \"pertanyaan\": \"Produk apa yang paling laris di koperasi ini dan berapa total penjualannya?\",\n  \"jawaban\": \"Produk paling laris di koperasi ini adalah GAS LPG 3KG dengan total 75 unit terjual senilai Rp 1.350.000.\",\n  \"confidence\": 0.95,\n  \"sumber_data\": [\n    \"produk_terlaris\",\n    \"penjualan\"\n  ],\n  \"model\": \"gemini-3-flash-preview\"\n}"
+              "body": "{\n  \"koperasi_ref\": \"KOP-04C0408A56B9\",\n  \"nama_koperasi\": \"KOPERASI KELURAHAN MERAH PUTIH LESTARI TELUK WETAN BANGETAYU\",\n  \"pertanyaan\": \"Produk apa yang paling laris di koperasi ini dan berapa total penjualannya?\",\n  \"jawaban\": \"Produk yang paling laris di koperasi ini adalah GAS LPG 3KG dengan total penjualan sebanyak 75 unit dan nilai total mencapai Rp1.350.000.\",\n  \"confidence\": 1.0,\n  \"sumber_data\": [\n    \"produk_terlaris\"\n  ],\n  \"model\": \"gemini-3-flash-preview\"\n}"
             },
             {
               "name": "404 — koperasi tidak ditemukan",
@@ -1103,7 +1103,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"detail\": \"Kuota Gemini habis, coba lagi nanti atau ganti GEMINI_API_KEY\"\n}"
+              "body": "{\n  \"detail\": \"Kuota Gemini habis, coba lagi nanti atau ganti GEMINI_API_KEY_REI\"\n}"
             }
           ]
         },

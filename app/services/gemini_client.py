@@ -4,15 +4,16 @@ import re
 from typing import Any
 
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 
 from app.config import Settings, get_settings
 
 
 class GeminiClient:
-    def __init__(self, settings: Settings | None = None) -> None:
+    def __init__(self, settings: Settings | None = None, api_key: str | None = None) -> None:
         self.settings = settings or get_settings()
-        self._client = genai.Client(api_key=self.settings.gemini_api_key)
+        self._client = genai.Client(api_key=api_key or self.settings.gemini_api_key)
 
     def _parse_json_response(self, text: str) -> dict[str, Any]:
         cleaned = text.strip()
@@ -70,6 +71,7 @@ class GeminiClient:
         self,
         pertanyaan: str,
         context: dict[str, Any],
+        model: str | None = None,
     ) -> dict[str, Any]:
         system = (
             "Kamu adalah asisten pintar koperasi desa (kopdes) Indonesia. "
@@ -84,8 +86,17 @@ class GeminiClient:
             "Data koperasi (JSON):\n" + json.dumps(context, ensure_ascii=False, default=str),
             f"Pertanyaan: {pertanyaan}",
         ]
-        raw = await self.generate_text(self.settings.gemini_model, contents, system)
-        return self._parse_json_response(raw)
+        # Model preview kadang balas 5xx/output terpotong — coba ulang sekali.
+        last_exc: Exception = RuntimeError("Gemini tidak merespons")
+        for attempt in range(2):
+            try:
+                raw = await self.generate_text(model or self.settings.gemini_model, contents, system)
+                return self._parse_json_response(raw)
+            except (json.JSONDecodeError, genai_errors.ServerError) as exc:
+                last_exc = exc
+                if attempt == 0:
+                    await asyncio.sleep(1)
+        raise last_exc
 
     async def verify_image(
         self,

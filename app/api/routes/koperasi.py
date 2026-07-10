@@ -43,6 +43,8 @@ from app.schemas.koperasi import (
 from app.services.gemini_client import GeminiClient
 
 router = APIRouter(prefix="/koperasi", tags=["koperasi"], dependencies=[Depends(get_current_user)])
+# Router tanpa auth — prefix sama, khusus endpoint yang memang publik (tanya AI).
+public_router = APIRouter(prefix="/koperasi", tags=["koperasi"])
 settings = get_settings()
 
 T = TypeVar("T")
@@ -499,14 +501,19 @@ async def get_penjualan_harian(
     return PenjualanHarian.model_validate(data)
 
 
-@router.post("/{koperasi_ref}/tanya", response_model=TanyaKoperasiResponse)
+@public_router.post("/{koperasi_ref}/tanya", response_model=TanyaKoperasiResponse)
 async def tanya_koperasi(
     koperasi_ref: str,
     payload: TanyaKoperasiRequest,
     db: AsyncSession = Depends(get_db),
 ) -> TanyaKoperasiResponse:
-    if not settings.gemini_api_key:
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY belum dikonfigurasi di .env")
+    api_key = settings.gemini_api_key_rei or settings.gemini_api_key
+    if not api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="GEMINI_API_KEY_REI / GEMINI_API_KEY belum dikonfigurasi di .env",
+        )
+    tanya_model = settings.gemini_tanya_model
 
     repo = _repo(db)
     try:
@@ -516,14 +523,14 @@ async def tanya_koperasi(
     if not context:
         raise HTTPException(status_code=404, detail="Koperasi tidak ditemukan")
 
-    gemini = GeminiClient(settings)
+    gemini = GeminiClient(settings, api_key=api_key)
     try:
-        raw = await gemini.ask_about_koperasi(payload.pertanyaan, context)
+        raw = await gemini.ask_about_koperasi(payload.pertanyaan, context, model=tanya_model)
     except genai_errors.APIError as exc:
         if exc.code == 429:
-            detail = "Kuota Gemini habis, coba lagi nanti atau ganti GEMINI_API_KEY"
+            detail = "Kuota Gemini habis, coba lagi nanti atau ganti GEMINI_API_KEY_REI"
         elif exc.code == 403:
-            detail = f"API key Gemini tidak punya akses ke model {settings.gemini_model}"
+            detail = f"API key Gemini tidak punya akses ke model {tanya_model}"
         else:
             detail = "Layanan AI tidak tersedia, coba lagi"
         raise HTTPException(status_code=502, detail=detail) from exc
@@ -538,7 +545,7 @@ async def tanya_koperasi(
         jawaban=str(raw.get("jawaban", "")),
         confidence=float(raw["confidence"]) if raw.get("confidence") is not None else None,
         sumber_data=[str(item) for item in sumber_data] if isinstance(sumber_data, list) else [],
-        model=settings.gemini_model,
+        model=tanya_model,
     )
 
 
