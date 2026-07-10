@@ -7,12 +7,33 @@ _SAFE_IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
 # Hackathon sample data — read-only, shared across all teams.
 SHARED_TABLES = frozenset(
     {
+        "akun_bank_koperasi",
         "anggota_koperasi",
+        "aset_koperasi",
+        "barang_keluar_produk",
+        "barang_masuk_produk",
+        "dokumen_koperasi",
+        "gerai_koperasi",
+        "inventaris_produk",
+        "karyawan_koperasi",
+        "kbli_koperasi",
+        "modal_koperasi",
+        "pengajuan_domain",
+        "pengajuan_kemitraan",
+        "pengajuan_pembiayaan",
+        "pengajuan_rekening_bank",
+        "pengurus_koperasi",
         "produk_koperasi",
+        "profil_koperasi",
+        "rat_koperasi",
+        "referensi_dokumen_koperasi",
+        "referensi_gerai_koperasi",
         "referensi_komoditas_desa",
         "referensi_koperasi_wilayah",
+        "referensi_profil_desa",
         "referensi_wilayah",
-        "profil_koperasi",
+        "simpanan_anggota",
+        "transaksi_penjualan",
     }
 )
 

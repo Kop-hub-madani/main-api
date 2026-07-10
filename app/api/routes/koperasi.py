@@ -1,0 +1,505 @@
+from typing import Annotated, TypeVar
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.db.repositories.koperasi import KoperasiRepository
+from app.db.session import get_db
+from app.schemas.common import DataSource, PaginatedResponse
+from app.schemas.koperasi import (
+    AkunBankKoperasi,
+    AnggotaDetail,
+    AnggotaKoperasi,
+    AsetKoperasi,
+    BarangKeluarProduk,
+    BarangMasukProduk,
+    DokumenKoperasi,
+    GeraiKoperasi,
+    InventarisProduk,
+    KaryawanKoperasi,
+    KbliKoperasi,
+    KoperasiWilayah,
+    ModalKoperasi,
+    PengajuanDomain,
+    PengajuanKemitraan,
+    PengajuanPembiayaan,
+    PengajuanRekeningBank,
+    PengurusKoperasi,
+    ProdukKoperasi,
+    ProfilKoperasi,
+    RatKoperasi,
+    SimpananAnggota,
+    TransaksiDetail,
+    TransaksiPenjualan,
+)
+
+router = APIRouter(prefix="/koperasi", tags=["koperasi"])
+settings = get_settings()
+
+T = TypeVar("T")
+
+Limit = Annotated[int, Query(ge=1, le=100)]
+Offset = Annotated[int, Query(ge=0)]
+
+
+def _repo(db: AsyncSession) -> KoperasiRepository:
+    return KoperasiRepository(db)
+
+
+def _paginated(items: list, total: int, limit: int, offset: int, model: type[T]) -> PaginatedResponse[T]:
+    return PaginatedResponse(
+        items=[model.model_validate(row) for row in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+async def _ensure_koperasi(repo: KoperasiRepository, koperasi_ref: str) -> None:
+    koperasi = await repo.get_koperasi(koperasi_ref)
+    if not koperasi:
+        raise HTTPException(status_code=404, detail="Koperasi tidak ditemukan")
+
+
+def _require_table_prefix_for_team(source: DataSource) -> None:
+    if source in (DataSource.TEAM, DataSource.BOTH) and not settings.table_prefix:
+        raise HTTPException(
+            status_code=500,
+            detail="TABLE_PREFIX belum dikonfigurasi di .env (wajib untuk source=team atau both)",
+        )
+
+
+@router.get("", response_model=PaginatedResponse[ProfilKoperasi])
+async def list_koperasi(
+    db: AsyncSession = Depends(get_db),
+    q: str | None = None,
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[ProfilKoperasi]:
+    repo = _repo(db)
+    try:
+        rows, total = await repo.list_koperasi(q=q, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, ProfilKoperasi)
+
+
+@router.get("/{koperasi_ref}", response_model=ProfilKoperasi)
+async def get_koperasi(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+) -> ProfilKoperasi:
+    repo = _repo(db)
+    try:
+        row = await repo.get_koperasi(koperasi_ref)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    if not row:
+        raise HTTPException(status_code=404, detail="Koperasi tidak ditemukan")
+    return ProfilKoperasi.model_validate(row)
+
+
+@router.get("/{koperasi_ref}/akun-bank", response_model=PaginatedResponse[AkunBankKoperasi])
+async def list_akun_bank(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[AkunBankKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("akun_bank_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, AkunBankKoperasi)
+
+
+@router.get("/{koperasi_ref}/anggota", response_model=PaginatedResponse[AnggotaKoperasi])
+async def list_anggota(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[AnggotaKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("anggota_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, AnggotaKoperasi)
+
+
+@router.get("/{koperasi_ref}/anggota/{anggota_ref}", response_model=AnggotaDetail)
+async def get_anggota_detail(
+    koperasi_ref: str,
+    anggota_ref: str,
+    db: AsyncSession = Depends(get_db),
+    include: str | None = None,
+) -> AnggotaDetail:
+    repo = _repo(db)
+    include_set = {part.strip() for part in include.split(",") if part.strip()} if include else set()
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        row = await repo.get_anggota(koperasi_ref, anggota_ref, include=include_set)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    if not row:
+        raise HTTPException(status_code=404, detail="Anggota tidak ditemukan")
+    return AnggotaDetail.model_validate(row)
+
+
+@router.get("/{koperasi_ref}/aset", response_model=PaginatedResponse[AsetKoperasi])
+async def list_aset(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[AsetKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("aset_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, AsetKoperasi)
+
+
+@router.get("/{koperasi_ref}/barang-keluar", response_model=PaginatedResponse[BarangKeluarProduk])
+async def list_barang_keluar(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    transaksi_sample_id: str | None = None,
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[BarangKeluarProduk]:
+    repo = _repo(db)
+    extra_where = ""
+    extra_params: dict[str, str] = {}
+    if transaksi_sample_id:
+        extra_where = "transaksi_sample_id = :transaksi_sample_id"
+        extra_params["transaksi_sample_id"] = transaksi_sample_id
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi(
+            "barang_keluar_produk",
+            koperasi_ref,
+            extra_where=extra_where,
+            extra_params=extra_params,
+            limit=limit,
+            offset=offset,
+        )
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, BarangKeluarProduk)
+
+
+@router.get("/{koperasi_ref}/barang-masuk", response_model=PaginatedResponse[BarangMasukProduk])
+async def list_barang_masuk(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    source: DataSource = DataSource.BOTH,
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[BarangMasukProduk]:
+    _require_table_prefix_for_team(source)
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_barang_masuk(koperasi_ref, source, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, BarangMasukProduk)
+
+
+@router.get("/{koperasi_ref}/dokumen", response_model=PaginatedResponse[DokumenKoperasi])
+async def list_dokumen(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[DokumenKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("dokumen_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, DokumenKoperasi)
+
+
+@router.get("/{koperasi_ref}/gerai", response_model=PaginatedResponse[GeraiKoperasi])
+async def list_gerai(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[GeraiKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("gerai_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, GeraiKoperasi)
+
+
+@router.get("/{koperasi_ref}/inventaris", response_model=PaginatedResponse[InventarisProduk])
+async def list_inventaris(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    source: DataSource = DataSource.BOTH,
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[InventarisProduk]:
+    _require_table_prefix_for_team(source)
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_inventaris(koperasi_ref, source, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, InventarisProduk)
+
+
+@router.get("/{koperasi_ref}/karyawan", response_model=PaginatedResponse[KaryawanKoperasi])
+async def list_karyawan(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[KaryawanKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("karyawan_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, KaryawanKoperasi)
+
+
+@router.get("/{koperasi_ref}/kbli", response_model=PaginatedResponse[KbliKoperasi])
+async def list_kbli(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[KbliKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("kbli_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, KbliKoperasi)
+
+
+@router.get("/{koperasi_ref}/modal", response_model=PaginatedResponse[ModalKoperasi])
+async def list_modal(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[ModalKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("modal_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, ModalKoperasi)
+
+
+@router.get("/{koperasi_ref}/pengajuan-domain", response_model=PaginatedResponse[PengajuanDomain])
+async def list_pengajuan_domain(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[PengajuanDomain]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("pengajuan_domain", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, PengajuanDomain)
+
+
+@router.get("/{koperasi_ref}/pengajuan-kemitraan", response_model=PaginatedResponse[PengajuanKemitraan])
+async def list_pengajuan_kemitraan(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[PengajuanKemitraan]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("pengajuan_kemitraan", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, PengajuanKemitraan)
+
+
+@router.get("/{koperasi_ref}/pengajuan-pembiayaan", response_model=PaginatedResponse[PengajuanPembiayaan])
+async def list_pengajuan_pembiayaan(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[PengajuanPembiayaan]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("pengajuan_pembiayaan", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, PengajuanPembiayaan)
+
+
+@router.get("/{koperasi_ref}/pengajuan-rekening-bank", response_model=PaginatedResponse[PengajuanRekeningBank])
+async def list_pengajuan_rekening_bank(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[PengajuanRekeningBank]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi(
+            "pengajuan_rekening_bank", koperasi_ref, limit=limit, offset=offset
+        )
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, PengajuanRekeningBank)
+
+
+@router.get("/{koperasi_ref}/pengurus", response_model=PaginatedResponse[PengurusKoperasi])
+async def list_pengurus(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[PengurusKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("pengurus_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, PengurusKoperasi)
+
+
+@router.get("/{koperasi_ref}/produk", response_model=PaginatedResponse[ProdukKoperasi])
+async def list_produk(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[ProdukKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("produk_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, ProdukKoperasi)
+
+
+@router.get("/{koperasi_ref}/rat", response_model=PaginatedResponse[RatKoperasi])
+async def list_rat(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[RatKoperasi]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("rat_koperasi", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, RatKoperasi)
+
+
+@router.get("/{koperasi_ref}/simpanan", response_model=PaginatedResponse[SimpananAnggota])
+async def list_simpanan(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    anggota_ref: str | None = None,
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[SimpananAnggota]:
+    repo = _repo(db)
+    extra_where = ""
+    extra_params: dict[str, str] = {}
+    if anggota_ref:
+        extra_where = "anggota_ref = :anggota_ref"
+        extra_params["anggota_ref"] = anggota_ref
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi(
+            "simpanan_anggota",
+            koperasi_ref,
+            extra_where=extra_where,
+            extra_params=extra_params,
+            limit=limit,
+            offset=offset,
+        )
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, SimpananAnggota)
+
+
+@router.get("/{koperasi_ref}/transaksi", response_model=PaginatedResponse[TransaksiPenjualan])
+async def list_transaksi(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[TransaksiPenjualan]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_by_koperasi("transaksi_penjualan", koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, TransaksiPenjualan)
+
+
+@router.get("/{koperasi_ref}/transaksi/{transaksi_sample_id}", response_model=TransaksiDetail)
+async def get_transaksi_detail(
+    koperasi_ref: str,
+    transaksi_sample_id: str,
+    db: AsyncSession = Depends(get_db),
+) -> TransaksiDetail:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        row = await repo.get_transaksi_detail(koperasi_ref, transaksi_sample_id)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    if not row:
+        raise HTTPException(status_code=404, detail="Transaksi tidak ditemukan")
+    return TransaksiDetail.model_validate(row)
+
+
+@router.get("/{koperasi_ref}/wilayah", response_model=PaginatedResponse[KoperasiWilayah])
+async def list_wilayah(
+    koperasi_ref: str,
+    db: AsyncSession = Depends(get_db),
+    limit: Limit = 50,
+    offset: Offset = 0,
+) -> PaginatedResponse[KoperasiWilayah]:
+    repo = _repo(db)
+    try:
+        await _ensure_koperasi(repo, koperasi_ref)
+        rows, total = await repo.list_koperasi_wilayah(koperasi_ref, limit=limit, offset=offset)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return _paginated(rows, total, limit, offset, KoperasiWilayah)
