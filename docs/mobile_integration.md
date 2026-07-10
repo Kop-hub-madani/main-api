@@ -4,7 +4,9 @@ Base URL: `http://localhost:8000` (dev)
 
 ## 0. Authentication
 
-All setoran endpoints require a Bearer token from signup or login.
+All koperasi read, referensi, and setoran endpoints require a Bearer token from signup or login. Only `GET /health` and `POST /auth/signup` / `POST /auth/login` are public.
+
+**Onboarding note:** Because koperasi and referensi GET routes require a token, the mobile app should collect `koperasi_ref` on the signup screen (e.g. pre-seeded or deep-linked) before the user can browse cooperatives or wilayah data.
 
 ### Signup (new member or claim existing anggota)
 
@@ -61,7 +63,86 @@ curl http://localhost:8000/api/v1/auth/me \
 ### Membership gate
 
 - `status_keanggotaan: "Approved"` — can use setoran endpoints.
-- `status_keanggotaan: "Requested"` — login/signup succeeds, but setoran returns **403** until admin approves.
+- `status_keanggotaan: "Requested"` — login/signup succeeds; koperasi/referensi read and `/auth/me` work, but setoran returns **403** until admin approves.
+
+## Koperasi Read APIs
+
+All endpoints below require `Authorization: Bearer <access_token>`. List endpoints return paginated JSON:
+
+```json
+{ "items": [...], "total": 100, "limit": 50, "offset": 0 }
+```
+
+Query params: `limit` (1–100, default 50), `offset` (default 0).
+
+### List and detail
+
+```bash
+# List cooperatives (optional search: ?q=MERAH)
+curl "http://localhost:8000/api/v1/koperasi?limit=50&offset=0" \
+  -H "Authorization: Bearer <access_token>"
+
+# Single cooperative profile
+curl "http://localhost:8000/api/v1/koperasi/KOP-78408FE6FFA4" \
+  -H "Authorization: Bearer <access_token>"
+```
+
+### Nested resources (per koperasi)
+
+Replace `{koperasi_ref}` with a valid `KOP-...` ref:
+
+| Path suffix | DB table |
+|---|---|
+| `/akun-bank` | `akun_bank_koperasi` |
+| `/anggota` | `anggota_koperasi` |
+| `/anggota/{anggota_ref}` | `anggota_koperasi` (+ optional `?include=simpanan,wilayah`) |
+| `/aset` | `aset_koperasi` |
+| `/barang-keluar` | `barang_keluar_produk` |
+| `/barang-masuk?source=shared\|team\|both` | `barang_masuk_produk` |
+| `/dokumen` | `dokumen_koperasi` |
+| `/gerai` | `gerai_koperasi` |
+| `/inventaris?source=shared\|team\|both` | `inventaris_produk` |
+| `/karyawan` | `karyawan_koperasi` |
+| `/kbli` | `kbli_koperasi` |
+| `/modal` | `modal_koperasi` |
+| `/pengajuan-domain` | `pengajuan_domain` |
+| `/pengajuan-kemitraan` | `pengajuan_kemitraan` |
+| `/pengajuan-pembiayaan` | `pengajuan_pembiayaan` |
+| `/pengajuan-rekening-bank` | `pengajuan_rekening_bank` |
+| `/pengurus` | `pengurus_koperasi` |
+| `/produk` | `produk_koperasi` |
+| `/rat` | `rat_koperasi` |
+| `/simpanan` | `simpanan_anggota` (optional `?anggota_ref=...`) |
+| `/transaksi` | `transaksi_penjualan` |
+| `/transaksi/{transaksi_sample_id}` | `transaksi_penjualan` + related barang keluar |
+| `/wilayah` | `referensi_koperasi_wilayah` (joined with `referensi_wilayah`) |
+
+Example:
+
+```bash
+curl "http://localhost:8000/api/v1/koperasi/KOP-78408FE6FFA4/pengurus?limit=50&offset=0" \
+  -H "Authorization: Bearer <access_token>"
+```
+
+### Referensi lookups
+
+```bash
+curl "http://localhost:8000/api/v1/referensi/dokumen?limit=50&offset=0" \
+  -H "Authorization: Bearer <access_token>"
+
+curl "http://localhost:8000/api/v1/referensi/wilayah?kode_wilayah=11.03.04.2026" \
+  -H "Authorization: Bearer <access_token>"
+```
+
+| Path | DB table |
+|---|---|
+| `/referensi/dokumen` | `referensi_dokumen_koperasi` |
+| `/referensi/gerai` | `referensi_gerai_koperasi` |
+| `/referensi/komoditas` | `referensi_komoditas_desa` (optional `?kode_wilayah=...`) |
+| `/referensi/wilayah` | `referensi_wilayah` (optional `?kode_wilayah=...`) |
+| `/referensi/profil-desa` | `referensi_profil_desa` (optional `?kode_wilayah=...`) |
+
+Without a token, koperasi and referensi endpoints return **401**.
 
 ## 1. Voice deposit (NLP)
 
@@ -159,8 +240,8 @@ curl -X POST http://localhost:8000/api/v1/setoran/submit \
 ## Flutter notes
 
 - Call `/api/v1/auth/signup` or `/api/v1/auth/login` first; store `access_token`.
-- Send `Authorization: Bearer <token>` on all setoran requests.
-- `anggota_ref` and `koperasi_ref` are taken from the JWT — do not send them on setoran calls.
+- Send `Authorization: Bearer <token>` on all koperasi, referensi, and setoran requests.
+- `anggota_ref` and `koperasi_ref` are taken from the JWT for setoran — do not send them on setoran calls.
 - Use `multipart/form-data` for voice and verify endpoints.
 - Keep voice/verify/submit as separate calls so each step can retry on poor connectivity.
 - Show green checkmark after successful submit; `pending_review` still succeeds but admin must approve.

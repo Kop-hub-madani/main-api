@@ -1,8 +1,14 @@
 {
   "info": {
     "name": "Kop-Hub Madani API",
-    "description": "Health, setoran (NLP/ComVis), koperasi read APIs, and referensi lookups for the hackathon shared database.",
+    "description": "Health, auth, koperasi read APIs (JWT-protected), referensi lookups, and setoran (NLP/ComVis) for the hackathon shared database.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{access_token}}", "type": "string" }
+    ]
   },
   "item": [
     {
@@ -11,6 +17,7 @@
         {
           "name": "Health Check",
           "request": {
+            "auth": { "type": "noauth" },
             "method": "GET",
             "url": "{{base_url}}/health"
           }
@@ -18,50 +25,83 @@
       ]
     },
     {
-      "name": "Setoran",
+      "name": "Auth",
       "item": [
         {
-          "name": "Setoran Voice (text fallback)",
+          "name": "Signup",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.access_token) {",
+                  "        pm.collectionVariables.set('access_token', json.access_token);",
+                  "    }",
+                  "    if (json.koperasi_ref) {",
+                  "        pm.collectionVariables.set('koperasi_ref', json.koperasi_ref);",
+                  "    }",
+                  "    if (json.anggota_ref) {",
+                  "        pm.collectionVariables.set('anggota_ref', json.anggota_ref);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
           "request": {
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                { "key": "anggota_ref", "value": "{{anggota_ref}}", "type": "text" },
-                { "key": "koperasi_ref", "value": "{{koperasi_ref}}", "type": "text" },
-                { "key": "text", "value": "setor 200 butir telur hari ini", "type": "text" }
-              ]
-            },
-            "url": "{{base_url}}/api/v1/setoran/voice"
-          }
-        },
-        {
-          "name": "Setoran Verify",
-          "request": {
-            "method": "POST",
-            "body": {
-              "mode": "formdata",
-              "formdata": [
-                { "key": "image", "type": "file", "src": [] },
-                { "key": "komoditas", "value": "telur", "type": "text" },
-                { "key": "jumlah_klaim", "value": "200", "type": "text" },
-                { "key": "satuan", "value": "butir", "type": "text" }
-              ]
-            },
-            "url": "{{base_url}}/api/v1/setoran/verify"
-          }
-        },
-        {
-          "name": "Setoran Submit",
-          "request": {
+            "auth": { "type": "noauth" },
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"anggota_ref\": \"{{anggota_ref}}\",\n  \"koperasi_ref\": \"{{koperasi_ref}}\",\n  \"parsed\": {\n    \"komoditas\": \"telur\",\n    \"jumlah\": 200,\n    \"satuan\": \"butir\",\n    \"intent\": \"setoran\",\n    \"confidence\": 0.92,\n    \"transcript\": \"setor 200 butir telur hari ini\"\n  },\n  \"verification\": {\n    \"visual_count\": 195,\n    \"status\": \"match\",\n    \"confidence\": 0.88,\n    \"notes\": \"Terlihat sekitar 195 butir telur\"\n  }\n}"
+              "raw": "{\n  \"koperasi_ref\": \"{{koperasi_ref}}\",\n  \"nik\": \"{{signup_nik}}\",\n  \"password\": \"{{signup_password}}\",\n  \"nama\": \"Budi Santoso\",\n  \"kode_wilayah\": \"11.03.04.2026\",\n  \"jenis_kelamin\": \"LAKI-LAKI\",\n  \"pekerjaan\": \"PETANI\"\n}"
             },
-            "url": "{{base_url}}/api/v1/setoran/submit"
+            "url": "{{base_url}}/api/v1/auth/signup"
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    if (json.access_token) {",
+                  "        pm.collectionVariables.set('access_token', json.access_token);",
+                  "    }",
+                  "    if (json.koperasi_ref) {",
+                  "        pm.collectionVariables.set('koperasi_ref', json.koperasi_ref);",
+                  "    }",
+                  "    if (json.anggota_ref) {",
+                  "        pm.collectionVariables.set('anggota_ref', json.anggota_ref);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nik\": \"{{login_nik}}\",\n  \"password\": \"{{login_password}}\",\n  \"koperasi_ref\": \"{{koperasi_ref}}\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Get Me",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/auth/me"
           }
         }
       ]
@@ -390,12 +430,64 @@
           }
         }
       ]
+    },
+    {
+      "name": "Setoran",
+      "item": [
+        {
+          "name": "Setoran Voice (text fallback)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "text", "value": "setor 200 butir telur hari ini", "type": "text" }
+              ]
+            },
+            "url": "{{base_url}}/api/v1/setoran/voice"
+          }
+        },
+        {
+          "name": "Setoran Verify",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "image", "type": "file", "src": [] },
+                { "key": "komoditas", "value": "telur", "type": "text" },
+                { "key": "jumlah_klaim", "value": "200", "type": "text" },
+                { "key": "satuan", "value": "butir", "type": "text" }
+              ]
+            },
+            "url": "{{base_url}}/api/v1/setoran/verify"
+          }
+        },
+        {
+          "name": "Setoran Submit",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parsed\": {\n    \"komoditas\": \"telur\",\n    \"jumlah\": 200,\n    \"satuan\": \"butir\",\n    \"intent\": \"setoran\",\n    \"confidence\": 0.92,\n    \"transcript\": \"setor 200 butir telur hari ini\"\n  },\n  \"verification\": {\n    \"visual_count\": 195,\n    \"status\": \"match\",\n    \"confidence\": 0.88,\n    \"notes\": \"Terlihat sekitar 195 butir telur\"\n  }\n}"
+            },
+            "url": "{{base_url}}/api/v1/setoran/submit"
+          }
+        }
+      ]
     }
   ],
   "variable": [
     { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "access_token", "value": "" },
     { "key": "koperasi_ref", "value": "KOP-78408FE6FFA4" },
     { "key": "anggota_ref", "value": "AGT-B73C67C627F6" },
+    { "key": "login_nik", "value": "3201010101010001" },
+    { "key": "login_password", "value": "rahasia123" },
+    { "key": "signup_nik", "value": "3201010101010099" },
+    { "key": "signup_password", "value": "rahasia123" },
     { "key": "transaksi_koperasi_ref", "value": "KOP-F8A0C206EB72" },
     { "key": "transaksi_sample_id", "value": "TRX-472D0E4DEF92" }
   ]

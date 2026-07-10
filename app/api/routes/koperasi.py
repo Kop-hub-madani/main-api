@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps.auth import get_current_user
 from app.config import get_settings
 from app.db.repositories.koperasi import KoperasiRepository
 from app.db.session import get_db
@@ -35,7 +36,7 @@ from app.schemas.koperasi import (
     TransaksiPenjualan,
 )
 
-router = APIRouter(prefix="/koperasi", tags=["koperasi"])
+router = APIRouter(prefix="/koperasi", tags=["koperasi"], dependencies=[Depends(get_current_user)])
 settings = get_settings()
 
 T = TypeVar("T")
