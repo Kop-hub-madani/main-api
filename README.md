@@ -285,6 +285,8 @@ curl http://localhost:8000/health
 
 Interactive docs: **http://localhost:8000/docs**
 
+> **Local Docker database:** If hackathon `init_team_tables.py` fails with `permission denied for schema public`, use **[docs/LOCAL_DEV.md](docs/LOCAL_DEV.md)** — Docker Postgres on port 5433 + `scripts/seed_local_dev.py` with test operator credentials.
+
 ### Step 5 — Smoke test the 3-step flow
 
 Use text fallback (no mic needed):
@@ -488,6 +490,7 @@ main-api/
 
 | Doc | Audience | Content |
 |-----|----------|---------|
+| [docs/LOCAL_DEV.md](docs/LOCAL_DEV.md) | Web / local testing | Docker Postgres, seed script, test login |
 | [docs/mobile_integration.md](docs/mobile_integration.md) | Flutter team | curl examples, error codes |
 | [docs/rei_coordination.md](docs/rei_coordination.md) | REI / web team | DB schema, status enums |
 | [docs/hackathon_infrastructure.md](docs/hackathon_infrastructure.md) | Everyone | Shared DB, GCP credits |

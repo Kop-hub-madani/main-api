@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kop-hub-dev-postgres
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: kop_hub
+      POSTGRES_PASSWORD: kop_hub_dev
+      POSTGRES_DB: kop_hub_dev
+    volumes:
+      - kop_hub_dev_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kop_hub -d kop_hub_dev"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kop_hub_dev_pg:

@@ -70,26 +70,24 @@ def require_approved_member(user: AuthenticatedUser = Depends(get_current_user))
     return user
 
 
-def require_koperasi_operator(koperasi_ref: str):
-    async def _check(
-        user: AuthenticatedUser = Depends(get_current_user),
-        db: AsyncSession = Depends(get_db),
-    ) -> AuthenticatedUser:
-        if user.koperasi_ref != koperasi_ref:
-            raise HTTPException(
-                status_code=403,
-                detail="Akses ditolak: koperasi tidak sesuai dengan akun Anda",
-            )
-        repo = AuthRepository(db)
-        try:
-            is_operator = await repo.is_koperasi_operator(user.nik, koperasi_ref)
-        except (SQLAlchemyError, OSError) as exc:
-            raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
-        if not is_operator:
-            raise HTTPException(
-                status_code=403,
-                detail="Akses ditolak: hanya pengurus atau karyawan koperasi yang dapat memverifikasi setoran",
-            )
-        return user
-
-    return _check
+async def require_koperasi_operator(
+    koperasi_ref: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AuthenticatedUser:
+    if user.koperasi_ref != koperasi_ref:
+        raise HTTPException(
+            status_code=403,
+            detail="Akses ditolak: koperasi tidak sesuai dengan akun Anda",
+        )
+    repo = AuthRepository(db)
+    try:
+        is_operator = await repo.is_koperasi_operator(user.nik, koperasi_ref)
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    if not is_operator:
+        raise HTTPException(
+            status_code=403,
+            detail="Akses ditolak: hanya pengurus atau karyawan koperasi yang dapat memverifikasi setoran",
+        )
+    return user

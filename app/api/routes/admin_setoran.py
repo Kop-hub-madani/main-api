@@ -67,7 +67,7 @@ async def list_pending_setoran(
     koperasi_ref: str,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    _: AuthenticatedUser = Depends(require_koperasi_operator(koperasi_ref)),
+    _: AuthenticatedUser = Depends(require_koperasi_operator),
     db: AsyncSession = Depends(get_db),
 ) -> PendingSetoranListResponse:
     _require_table_prefix()
@@ -92,7 +92,7 @@ async def list_pending_setoran(
 async def approve_setoran(
     koperasi_ref: str,
     barang_masuk_ref: str,
-    _: AuthenticatedUser = Depends(require_koperasi_operator(koperasi_ref)),
+    _: AuthenticatedUser = Depends(require_koperasi_operator),
     db: AsyncSession = Depends(get_db),
 ) -> ApproveSetoranResponse:
     _require_table_prefix()
@@ -119,7 +119,7 @@ async def reject_setoran(
     koperasi_ref: str,
     barang_masuk_ref: str,
     body: RejectSetoranRequest | None = None,
-    _: AuthenticatedUser = Depends(require_koperasi_operator(koperasi_ref)),
+    _: AuthenticatedUser = Depends(require_koperasi_operator),
     db: AsyncSession = Depends(get_db),
 ) -> RejectSetoranResponse:
     _require_table_prefix()
