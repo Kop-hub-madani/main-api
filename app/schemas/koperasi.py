@@ -455,6 +455,18 @@ class TanyaKoperasiResponse(_BaseRow):
     model: str | None = None
 
 
+class KoperasiSupplyProduk(_BaseRow):
+    koperasi_ref: str
+    nama_koperasi: str | None = None
+    alamat_lengkap: str | None = None
+    produk_cocok: list[str] = []
+    stok: float = 0
+    total_masuk: float = 0
+    total_keluar: float = 0
+    supply: float = 0
+    status: Literal["surplus", "defisit", "seimbang"] = "seimbang"
+
+
 class ProdukDropdownItem(_BaseRow):
     nama_produk: str
     unit: str | None = None

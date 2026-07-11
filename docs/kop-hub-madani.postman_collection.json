@@ -478,6 +478,59 @@
               "body": "{\n  \"items\": [\n    {\n      \"nama_produk\": \"BERAS SPHP 5 KG\",\n      \"unit\": \"Kg\",\n      \"jumlah_koperasi\": 1\n    },\n    {\n      \"nama_produk\": \"GAS LPG 3 KG\",\n      \"unit\": \"Pcs\",\n      \"jumlah_koperasi\": 1\n    },\n    {\n      \"nama_produk\": \"TELUR AYAM\",\n      \"unit\": \"Kg\",\n      \"jumlah_koperasi\": 1\n    }\n  ],\n  \"total\": 8,\n  \"limit\": 20,\n  \"offset\": 0\n}"
             }
           ]
+        },
+        {
+          "name": "Supply & Demand by Produk",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/public/produk/supply-demand?produk=Garam&urutan=supply&limit=10&offset=0"
+          },
+          "response": [
+            {
+              "name": "200 OK — ranking koperasi dengan supply Garam terbanyak",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{base_url}}/api/v1/public/produk/supply-demand?produk=Garam&urutan=supply&limit=10",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "public",
+                    "produk",
+                    "supply-demand"
+                  ],
+                  "query": [
+                    {
+                      "key": "produk",
+                      "value": "Garam"
+                    },
+                    {
+                      "key": "urutan",
+                      "value": "supply"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"koperasi_ref\": \"KOP-XXXXXXXX\",\n      \"nama_koperasi\": \"KOPERASI KELURAHAN MERAH PUTIH MANULAI UTAMA II\",\n      \"alamat_lengkap\": \"Jl. Contoh No. 1\",\n      \"produk_cocok\": [\n        \"GARAM NATAGA\"\n      ],\n      \"stok\": 153.0,\n      \"total_masuk\": 0.0,\n      \"total_keluar\": 0.0,\n      \"supply\": 153.0,\n      \"status\": \"surplus\"\n    },\n    {\n      \"koperasi_ref\": \"KOP-YYYYYYYY\",\n      \"nama_koperasi\": \"KOPERASI DESA MERAH PUTIH SYARIAH PRABA MADANI\",\n      \"alamat_lengkap\": \"Jl. Contoh No. 2\",\n      \"produk_cocok\": [\n        \"GARAM DAPUR 250G\"\n      ],\n      \"stok\": 41.0,\n      \"total_masuk\": 50.0,\n      \"total_keluar\": 6.0,\n      \"supply\": 85.0,\n      \"status\": \"surplus\"\n    }\n  ],\n  \"total\": 24,\n  \"limit\": 10,\n  \"offset\": 0\n}"
+            }
+          ]
         }
       ]
     },

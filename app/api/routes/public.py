@@ -9,6 +9,7 @@ from app.db.session import get_db
 from app.schemas.common import PaginatedResponse
 from app.schemas.koperasi import (
     GeraiKoperasi,
+    KoperasiSupplyProduk,
     ProdukDropdownItem,
     ProfilKoperasiPublic,
     SupplyDemandKoperasi,
@@ -81,6 +82,31 @@ async def list_produk_dropdown(
         raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
     return PaginatedResponse(
         items=[ProdukDropdownItem.model_validate(row) for row in rows],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/produk/supply-demand", response_model=PaginatedResponse[KoperasiSupplyProduk])
+async def get_supply_demand_by_produk(
+    produk: Annotated[str, Query(min_length=2, description="Nama produk, mis. 'Garam'")],
+    db: AsyncSession = Depends(get_db),
+    urutan: Annotated[str, Query(pattern="^(supply|demand)$")] = "supply",
+    limit: Limit = 10,
+    offset: Offset = 0,
+) -> PaginatedResponse[KoperasiSupplyProduk]:
+    """Ranking koperasi berdasarkan supply (stok + masuk − keluar) suatu produk.
+    `urutan=demand` untuk ranking berdasarkan barang keluar terbanyak."""
+    repo = KoperasiRepository(db)
+    try:
+        rows, total = await repo.get_supply_demand_by_produk(
+            produk, urutan=urutan, limit=limit, offset=offset
+        )
+    except (SQLAlchemyError, OSError) as exc:
+        raise HTTPException(status_code=503, detail="Database tidak tersedia") from exc
+    return PaginatedResponse(
+        items=[KoperasiSupplyProduk.model_validate(row) for row in rows],
         total=total,
         limit=limit,
         offset=offset,

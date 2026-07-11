@@ -570,6 +570,71 @@ class KoperasiRepository:
         )
         return [dict(row) for row in result.mappings().all()], total
 
+    async def get_supply_demand_by_produk(
+        self,
+        produk: str,
+        *,
+        urutan: str = "supply",
+        limit: int = 10,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Ranking koperasi berdasarkan supply/demand suatu produk (match nama ILIKE)."""
+        inventaris = table_name("inventaris_produk", shared=True)
+        masuk = table_name("barang_masuk_produk", shared=True)
+        keluar = table_name("barang_keluar_produk", shared=True)
+        profil = table_name("profil_koperasi", shared=True)
+
+        union = f"""
+            SELECT koperasi_ref, nama_produk,
+                   COALESCE(stok, 0) AS stok, 0 AS masuk, 0 AS keluar
+            FROM {inventaris} WHERE nama_produk ILIKE :produk
+            UNION ALL
+            SELECT koperasi_ref, nama_produk,
+                   0, COALESCE(jumlah_masuk, 0), 0
+            FROM {masuk} WHERE nama_produk ILIKE :produk
+            UNION ALL
+            SELECT koperasi_ref, nama_produk,
+                   0, 0, COALESCE(jumlah_keluar, 0)
+            FROM {keluar} WHERE nama_produk ILIKE :produk
+        """
+        params: dict[str, Any] = {"produk": f"%{produk}%"}
+
+        count_result = await self.session.execute(
+            text(f"SELECT COUNT(DISTINCT koperasi_ref) FROM ({union}) t"),
+            params,
+        )
+        total = int(count_result.scalar_one())
+
+        order_by = "total_keluar DESC" if urutan == "demand" else "supply DESC"
+        result = await self.session.execute(
+            text(
+                f"""
+                SELECT
+                    t.koperasi_ref,
+                    p.nama_koperasi,
+                    p.alamat_lengkap,
+                    ARRAY_AGG(DISTINCT t.nama_produk) AS produk_cocok,
+                    SUM(t.stok) AS stok,
+                    SUM(t.masuk) AS total_masuk,
+                    SUM(t.keluar) AS total_keluar,
+                    SUM(t.stok) + SUM(t.masuk) - SUM(t.keluar) AS supply
+                FROM ({union}) t
+                LEFT JOIN {profil} p ON p.koperasi_ref = t.koperasi_ref
+                GROUP BY t.koperasi_ref, p.nama_koperasi, p.alamat_lengkap
+                ORDER BY {order_by}
+                LIMIT :limit OFFSET :offset
+                """
+            ),
+            {**params, "limit": limit, "offset": offset},
+        )
+        rows = []
+        for row in result.mappings().all():
+            item = dict(row)
+            supply = float(item.get("supply") or 0)
+            item["status"] = "surplus" if supply > 0 else "defisit" if supply < 0 else "seimbang"
+            rows.append(item)
+        return rows, total
+
     async def list_gerai_by_koperasi_refs(
         self, koperasi_refs: list[str]
     ) -> dict[str, list[dict[str, Any]]]:
