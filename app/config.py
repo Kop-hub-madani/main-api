@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     def database_url(self) -> str:
         user = quote_plus(self.db_username)
         password = quote_plus(self.db_password)
+        if self.db_host.startswith("/") or "cloudsql" in self.db_host:
+            return (
+                f"postgresql+asyncpg://{user}:{password}@/{self.db_database}"
+                f"?host={self.db_host}"
+            )
         return (
             f"postgresql+asyncpg://{user}:{password}"
             f"@{self.db_host}:{self.db_port}/{self.db_database}"
