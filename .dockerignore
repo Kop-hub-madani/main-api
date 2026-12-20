@@ -1,0 +1,16 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+.git
+.gitignore
+.env
+.env.*
+!*.example
+docs/
+*.md
+metadata_database_hackathon_final.xlsx
